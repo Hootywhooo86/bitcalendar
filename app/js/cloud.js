@@ -1,4 +1,4 @@
-// The 128bit account: sign-in plus Bitcalendar's tables in the shared Supabase project
+// The 128bit account: sign-in plus CalenderPix's tables in the shared Supabase project
 // (supabase/bitcalendar.sql). Rows go in and out as-is; store.js turns them into events.
 import { createClient } from '../vendor/supabase.js';
 import { authRedirect } from './native.js';

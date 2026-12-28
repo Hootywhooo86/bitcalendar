@@ -1,4 +1,4 @@
-// Bitcalendar's server-side Google sync (handler.js). Deploy with "Verify JWT" off: it checks Clerk's
+// CalenderPix's server-side Google sync (handler.js). Deploy with "Verify JWT" off: it checks Clerk's
 // session tokens itself. Secrets: CLERK_SECRET_KEY (sk_…) and CLERK_PUBLISHABLE_KEY (pk_…).
 // gsync.js, google.js and recur.js are copies of app/js/ (npm run share).
 import { createClient } from 'npm:@supabase/supabase-js@2.117.2';

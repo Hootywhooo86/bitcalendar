@@ -1,9 +1,11 @@
-// Bitcalendar app: wires the store, views and dialogs to the page.
+// CalenderPix app: wires the store, views and dialogs to the page.
 import * as D from './dates.js';
 import { store } from './store.js';
 import * as V from './views.js';
 import * as M from './modals.js';
 import * as N from './native.js';
+import { drawIcons, icon } from './icons.js';
+import { drawScenes } from './scene.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const MODES = ['month', 'week', 'day', 'agenda'];
@@ -37,23 +39,33 @@ function renderTop() {
   $('#rangeTitle').textContent = state.query ? 'SEARCH' : V.titleFor(state.mode, state.cursor, narrow());
   document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === state.mode && !state.query));
   const u = store.user;
-  $('#acctBtn').innerHTML = u ? `<span class="me">${V.esc(u.email[0].toUpperCase())}</span>` : '<span>SIGN IN</span>';
-  $('#acctBtn').title = u ? u.email : 'sign in';
+  $('#acctBtn').innerHTML = u ? `<span class="me">${u.email ? V.esc(u.email[0].toUpperCase()) : icon('user')}</span>` : `${icon('user')}<span>SIGN IN</span>`;
+  $('#acctBtn').title = u ? u.email || 'your account' : 'sign in';
   $('#acctBtn').classList.toggle('warn', store.googleAccounts().some(a => a.expired) || store.offline);
 }
 
 function renderMain() {
   const main = $('#main');
+  document.body.dataset.view = state.query ? 'search' : state.mode;
+  const keepTop = main.scrollTop;
   const prevScroll = $('.wscroll', main)?.scrollTop;
   if (state.query) main.innerHTML = V.searchView(state.query, state.results);
-  else if (state.mode === 'month') main.innerHTML = V.monthView(state.cursor, narrow());
+  else if (state.mode === 'month') main.innerHTML = V.monthView(state.cursor, narrow(), dayLines(), state.selected);
   else if (state.mode === 'agenda') main.innerHTML = V.agendaView(state.cursor, state.agendaDays);
   else main.innerHTML = V.weekView(state.cursor, state.mode, narrow());
+  main.scrollTop = keepTop;
+  drawScenes(main);
   const scroller = $('.wscroll', main);
   if (scroller) {
     if (prevScroll !== undefined && state.scrolled) scroller.scrollTop = prevScroll;
     else { scroller.scrollTop = Math.max(0, (Math.min(D.minutesOfDay(new Date()), 18 * 60) / 60 - 1.5) * V.HOUR); state.scrolled = true; }
   }
+}
+
+// How many events fit in one day of the month grid at this window size.
+function dayLines() {
+  const row = ($('#main').clientHeight - 48) / V.weeksIn(state.cursor) - 6;
+  return Math.max(2, Math.floor((Math.max(row, 92) - 36) / 21));
 }
 
 function renderSidebar() {
@@ -65,6 +77,8 @@ function renderSidebar() {
   const busy = new Set();
   evs.forEach(e => { for (let d = D.startOfDay(e.start); d < e.end || D.sameDay(d, e.start); d = D.addDays(d, 1)) busy.add(D.ymd(d)); });
   tasks.forEach(t => !t.completed && busy.add(D.ymd(t.due)));
+  $('#miniScene').dataset.scene = m.getMonth();
+  drawScenes($('#sidebar'));
   $('#miniTitle').textContent = `${D.MONTHS[m.getMonth()]} ${m.getFullYear()}`;
   $('#miniDow').innerHTML = Array.from({ length: 7 }, (_, i) => `<span>${D.DOW1[(i + ws) % 7]}</span>`).join('');
   const last = D.addDays(D.startOfMonth(D.addMonths(m, 1)), -1);
@@ -78,14 +92,8 @@ function renderSidebar() {
   $('#miniDays').innerHTML = html;
 
   // Selected day's list, like the mock's events box.
-  const sel = state.selected, next = D.addDays(sel, 1);
-  const dayEvs = store.eventsBetween(sel, next);
-  const dayTasks = store.tasksBetween(sel, next);
-  $('#dayTitle').textContent = D.sameDay(sel, new Date()) ? 'TODAY' : `${D.MONTHS[sel.getMonth()]} ${sel.getDate()}`;
-  $('#dayList').innerHTML = dayEvs.length || dayTasks.length
-    ? dayEvs.map(e => `<p data-uid="${V.esc(e.uid)}" style="--c:${V.esc(e.color)}">+ ${e.allDay ? '' : D.fmtTime(e.start, store.settings.h24) + ' '}${V.esc(e.title)}</p>`).join('')
-      + dayTasks.map(t => `<p data-task="${V.esc(t.uid)}" class="${t.completed ? 'done' : ''}">${t.completed ? '&#9635;' : '&#9633;'} ${V.esc(t.title)}</p>`).join('')
-    : '<p class="none">no quests scheduled...</p>';
+  $('#dayTitle').textContent = V.dayName(state.selected);
+  $('#dayList').innerHTML = V.dayList(state.selected);
 
   // Up next: the next three things, with a countdown.
   const now = new Date();
@@ -97,7 +105,7 @@ function renderSidebar() {
     : '<p class="none">nothing coming up...</p>';
 
   // Calendars + task lists: yours, then each Google account feeding in.
-  const row = (c, isList) => `<div class="cal"><label><input type="checkbox" data-vis="${V.esc(c.key)}"${store.isVisible(c.key) ? ' checked' : ''}><i class="${isList ? 'tl' : ''}" style="--c:${V.esc(c.color || '#b388ff')}"></i><span>${V.esc(c.name ?? c.title)}</span></label>${store.cloud ? `<button class="edit" data-editcal="${V.esc(c.key)}" aria-label="edit ${V.esc(c.name ?? c.title)}">&#9998;</button>` : ''}</div>`;
+  const row = (c, isList) => `<div class="cal"><label><input type="checkbox" data-vis="${V.esc(c.key)}"${store.isVisible(c.key) ? ' checked' : ''}><i class="${isList ? 'tl' : ''}" style="--c:${V.esc(c.color || '#b388ff')}"></i><span>${V.esc(c.name ?? c.title)}</span></label>${store.cloud ? `<button class="edit" data-editcal="${V.esc(c.key)}" aria-label="edit ${V.esc(c.name ?? c.title)}">${icon('edit')}</button>` : ''}</div>`;
   const evGroups = store.groups('events'), taskGroups = store.groups('tasks');
   const labels = [...new Set([...evGroups, ...taskGroups].map(g => g.label))];
   $('#calList').innerHTML = labels.map(label => {
@@ -108,9 +116,9 @@ function renderSidebar() {
     return `<div class="cgroup"><h4 title="${V.esc(label)}">${V.esc(label)}</h4>${status}
       ${(eg?.items || []).map(c => row(c)).join('')}${(tg?.items || []).map(l => row(l, true)).join('')}</div>`;
   }).join('') + (store.cloud
-    ? '<div class="addcal"><button class="btn tiny" data-newcal="events">+ CALENDAR</button><button class="btn tiny" data-newcal="tasks">+ TASK LIST</button></div>'
+    ? `<div class="addcal"><button class="btn tiny" data-newcal="events">${icon('plus')}CALENDAR</button><button class="btn tiny" data-newcal="tasks">${icon('plus')}TASK LIST</button></div>`
     : '<p class="hint">SIGN IN TO SYNC ACROSS DEVICES, ADD CALENDARS AND BRING IN GOOGLE.</p>');
-  $('#connectBtn').textContent = store.cloud ? '+ CONNECT GOOGLE' : 'SIGN IN';
+  $('#connectBtn').textContent = store.cloud ? 'CONNECT GOOGLE' : 'SIGN IN';
 }
 
 function renderTasks() {
@@ -132,7 +140,7 @@ function renderTasks() {
     const ts = tasks.filter(fn).sort((a, b) => (a.due || 0) - (b.due || 0));
     if (!ts.length) return '';
     const body = ts.map(t => `<div class="trow${t.completed ? ' done' : ''}" data-task="${V.esc(t.uid)}">
-      <button class="tick" data-toggle="${V.esc(t.uid)}" aria-label="${t.completed ? 'mark not done' : 'mark done'}">${t.completed ? '&#9635;' : '&#9633;'}</button>
+      <button class="tick" data-toggle="${V.esc(t.uid)}" aria-label="${t.completed ? 'mark not done' : 'mark done'}">${icon(t.completed ? 'done' : 'box')}</button>
       <span>${V.esc(t.title)}${t.due && name !== 'TODAY' ? `<small>${D.fmtDay(t.due)}</small>` : ''}</span></div>`).join('');
     return name === 'DONE'
       ? `<details class="tgroup done"><summary>DONE (${ts.length})</summary>${body}</details>`
@@ -143,10 +151,10 @@ function renderTasks() {
 let update = null; // {version, url} when a newer app is on GitHub
 function renderBanner() {
   const expired = store.googleAccounts().filter(a => a.expired);
-  $('#banner').innerHTML = (store.cloud && store.dbMissing ? '<div class="bar">&#9888; BITCALENDAR\'S DATABASE ISN\'T SET UP YET, SO NOTHING CAN SAVE TO YOUR ACCOUNT <button class="btn tiny primary" data-dbfix>HOW TO FIX</button></div>' : '')
-    + (update ? `<div class="bar up">&#9733; BITCALENDAR ${V.esc(update.version)} IS OUT <button class="btn tiny primary" data-update>UPDATE</button></div>` : '')
-    + (store.offline ? '<div class="bar">&#9888; OFFLINE · SHOWING WHAT THIS DEVICE SAVED. CHANGES NEED A CONNECTION.</div>' : '')
-    + expired.map(a => `<div class="bar">&#9888; GOOGLE (${V.esc(a.email)}) STOPPED SYNCING — <button class="btn tiny primary" data-reconnect="${V.esc(a.email)}">RECONNECT</button></div>`).join('');
+  $('#banner').innerHTML = (store.cloud && store.dbMissing ? `<div class="bar">${icon('warn')}CALENDERPIX'S DATABASE ISN'T SET UP YET, SO NOTHING CAN SAVE TO YOUR ACCOUNT <button class="btn tiny primary" data-dbfix>HOW TO FIX</button></div>` : '')
+    + (update ? `<div class="bar up">${icon('star')}CALENDERPIX ${V.esc(update.version)} IS OUT <button class="btn tiny primary" data-update>UPDATE</button></div>` : '')
+    + (store.offline ? `<div class="bar">${icon('warn')}OFFLINE · SHOWING WHAT THIS DEVICE SAVED. CHANGES NEED A CONNECTION.</div>` : '')
+    + expired.map(a => `<div class="bar">${icon('warn')}GOOGLE (${V.esc(a.email)}) STOPPED SYNCING <button class="btn tiny primary" data-reconnect="${V.esc(a.email)}">RECONNECT</button></div>`).join('');
 }
 
 // ---- loading ----
@@ -156,13 +164,13 @@ async function load() {
   const gridStart = D.startOfWeek(state.mini, store.settings.weekStart);
   const now = new Date();
   document.body.classList.add('busy');
-  const got = await Promise.all([
+  let got = [];
+  try { got = await Promise.all([
     store.ensureRange(min, max),
     store.ensureRange(gridStart, D.addDays(gridStart, 42)),
     store.ensureRange(state.selected, D.addDays(state.selected, 1)),
     store.ensureRange(now, D.addDays(now, 30)),
-  ]);
-  document.body.classList.remove('busy');
+  ]); } finally { document.body.classList.remove('busy'); }
   if (got.some(Boolean)) render();
   syncDevice();
 }
@@ -191,7 +199,8 @@ function syncDevice() {
     N.scheduleReminders(store.settings.deviceReminders === false ? [] : soon).catch(err => console.warn('reminders', err));
     N.updateWidget({
       v: 1, at: Date.now(), weekStart: store.settings.weekStart, h24,
-      events: store.eventsBetween(from, to).slice(0, 600).map(e => ({ t: e.title, s: +e.start, e: +e.end, a: e.allDay ? 1 : 0, c: e.color, d: D.ymd(e.start), l: e.location || '', n: plain(e.description).slice(0, 140) })),
+      // Closest to now first, so a very full calendar drops far-off days rather than this week's.
+      events: store.eventsBetween(from, to).sort((a, b) => Math.abs(a.start - now) - Math.abs(b.start - now)).slice(0, 600).sort((a, b) => a.start - b.start).map(e => ({ t: e.title, s: +e.start, e: +e.end, a: e.allDay ? 1 : 0, c: e.color, d: D.ymd(e.start), l: e.location || '', n: plain(e.description).slice(0, 140) })),
       tasks: store.visibleTasks().filter(t => t.due && !t.completed).slice(0, 200).map(t => ({ t: t.title, d: D.ymd(t.due) })),
     });
   }, 1500);
@@ -200,8 +209,8 @@ function syncDevice() {
 function refresh() { render(); load(); }
 
 async function runSearch(q) {
+  if (state.query !== q) state.results = null;
   state.query = q;
-  state.results = null;
   if (!q) return refresh();
   render();
   const results = await store.search(q);
@@ -223,6 +232,8 @@ function step(dir) {
   else if (state.mode === 'week') state.cursor = D.addDays(c, dir * (narrow() ? 3 : 7));
   else if (state.mode === 'day') state.cursor = D.addDays(c, dir);
   else state.cursor = D.addDays(c, dir * 30);
+  // The day whose list is showing moves along.
+  state.selected = state.mode === 'month' ? (D.startOfMonth(today()) - state.cursor === 0 ? today() : state.cursor) : state.cursor;
   syncMini(state.cursor);
   refresh();
 }
@@ -264,12 +275,17 @@ document.addEventListener('click', async e => {
     if (b.classList.contains('tasks-open') && !btn('#tasks') && !btn('#tasksBtn')) { b.classList.remove('tasks-open'); return; }
   }
   if (btn('[data-mode]')) return setMode(btn('[data-mode]').dataset.mode);
+  if (btn('#logo')) return goTo(today());
+  if (btn('#searchBtn')) { if (document.body.classList.toggle('search-open')) $('#search').focus(); else { $('#search').value = ''; if (state.query) runSearch(''); } return; }
   if (btn('#prevBtn')) return step(-1);
   if (btn('#nextBtn')) return step(1);
   if (btn('#todayBtn')) return goTo(today());
   if (btn('#miniPrev')) { state.mini = D.addMonths(state.mini, -1); return refresh(); }
   if (btn('#miniNext')) { state.mini = D.addMonths(state.mini, 1); return refresh(); }
-  if (btn('#newBtn')) return newEvent(state.mode === 'month' || D.sameDay(state.cursor, today()) ? {} : { start: D.withTime(state.cursor, 9 * 60), end: D.withTime(state.cursor, 9 * 60 + store.settings.duration) });
+  if (btn('#newBtn')) { // On the day being looked at; today gets the next half hour.
+    const day = state.mode === 'month' ? state.selected : state.cursor;
+    return newEvent(D.sameDay(day, today()) ? {} : { start: D.withTime(day, 9 * 60), end: D.withTime(day, 9 * 60 + store.settings.duration) });
+  }
   if (btn('#acctBtn')) return M.openAccounts(M.openSettings);
   if (btn('#settingsBtn')) return M.openSettings();
   if (btn('#connectBtn')) return store.cloud ? M.connect() : M.openSignIn();
@@ -287,7 +303,7 @@ document.addEventListener('click', async e => {
     state.selected = d;
     state.cursor = d;
     if (d.getMonth() !== state.mini.getMonth()) syncMini(d);
-    if (narrow()) document.body.classList.remove('side-open');
+    if (narrow()) { document.body.classList.remove('side-open'); if (state.mode !== 'month') state.scrolled = false; }
     return refresh();
   }
   if (btn('[data-toggle]')) {
@@ -392,7 +408,8 @@ document.addEventListener('drop', async e => {
 });
 
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && M.modalOpen()) return M.closeModal();
+  if (e.key === 'Escape' && M.modalOpen()) return M.dismiss();
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('div[role=button]')) { e.preventDefault(); return e.target.click(); }
   if (M.modalOpen() || e.target.closest('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase();
   const modes = { m: 'month', w: 'week', d: 'day', a: 'agenda' };
@@ -410,7 +427,7 @@ const notified = new Set(JSON.parse(sessionStorage.getItem('bitcal.notified') ||
 function checkReminders() {
   if (N.isNative || store.settings.push || !store.settings.notify || !('Notification' in window) || Notification.permission !== 'granted') return;
   const now = new Date();
-  for (const ev of store.eventsBetween(now, D.addDays(now, 2))) {
+  for (const ev of store.eventsBetween(now, D.addDays(now, 29))) {
     if (ev.allDay || ev.start < D.addMinutes(now, -5)) continue;
     const mins = ev.reminder === 'default' ? store.calendar(ev.calKey)?.defaultReminder : ev.reminder;
     if (mins == null) continue;
@@ -438,14 +455,43 @@ if ('serviceWorker' in navigator && !N.isNative) navigator.serviceWorker.registe
 N.onOpen((day, ev) => openFromLink(day || D.ymd(new Date()), ev));
 N.onAuthLink(url => M.run(() => store.handleAuthLink(url), 'SIGNED IN'));
 N.onCommand(cmd => cmd === 'sync' ? M.run(() => store.refreshAll(), 'SYNCED') : cmd === 'new' ? newEvent() : null);
+// Back on Android: the open dialog, then a drawer, then search, then the app itself.
+N.onBack(() => {
+  const b = document.body.classList;
+  if (M.modalOpen()) { M.dismiss(); return true; }
+  for (const c of ['side-open', 'tasks-open']) if (b.contains(c)) { b.remove(c); return true; }
+  if (b.contains('search-open')) { $('#searchBtn').click(); return true; }
+  return false;
+});
 N.onResume(() => { if (Date.now() - (store.lastRefresh || 0) > 5 * 60000) store.refreshAll(); else load(); });
 document.body.dataset.platform = N.platform;
 
 // ---- start ----
 
-store.on(msg => { if (msg) M.toast(msg); else { refresh(); syncDevice(); } });
+store.on(msg => {
+  if (msg) return M.toast(msg);
+  document.body.classList.toggle('scanlines', store.settings.scanlines !== false);
+  refresh();
+  if (state.query) runSearch(state.query);
+  syncDevice();
+});
 let wasNarrow = narrow();
-addEventListener('resize', () => { if (narrow() !== wasNarrow) { wasNarrow = narrow(); refresh(); } });
+let lines = 0;
+addEventListener('resize', () => {
+  if (narrow() !== wasNarrow) { wasNarrow = narrow(); return refresh(); }
+  if (state.mode === 'month' && !state.query && !narrow() && dayLines() !== lines) { lines = dayLines(); renderMain(); }
+  drawScenes();
+});
+
+// Phones: swipe the calendar sideways to turn the page.
+let touch = null;
+$('#main').addEventListener('touchstart', e => { touch = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, at: Date.now() } : null; }, { passive: true });
+$('#main').addEventListener('touchend', e => {
+  if (!touch || state.query) return;
+  const dx = e.changedTouches[0].clientX - touch.x, dy = e.changedTouches[0].clientY - touch.y;
+  if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 2 && Date.now() - touch.at < 600) step(dx < 0 ? 1 : -1);
+  touch = null;
+}, { passive: true });
 setInterval(() => { if (!state.drag && !M.modalOpen()) { renderSidebar(); if (state.mode === 'week' || state.mode === 'day') renderMain(); } checkReminders(); }, 30000);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && Date.now() - (store.lastRefresh || 0) > 5 * 60000) store.refreshAll();
@@ -454,6 +500,8 @@ document.addEventListener('visibilitychange', () => {
 // The desktop app also syncs from the tray, window hidden.
 setInterval(() => { if (document.visibilityState === 'visible' || N.platform === 'desktop') store.syncAllGoogle(); }, 10 * 60000);
 
+drawIcons();
+document.body.classList.toggle('scanlines', store.settings.scanlines !== false);
 render();
 store.init().then(async () => {
   store.lastRefresh = Date.now();

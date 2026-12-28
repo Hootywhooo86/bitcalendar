@@ -2,12 +2,14 @@
   "name": "bitcalendar",
   "private": true,
   "type": "module",
-  "description": "Bitcalendar: the 128bit pixel calendar. Web app in app/, Android in android/, Windows in desktop/.",
+  "description": "CalenderPix: the 128bit pixel calendar. Web app in app/, Android in android/, Windows in desktop/.",
   "scripts": {
     "vendor": "node scripts/vendor.mjs",
     "android:sync": "npx cap sync android",
     "android:apk": "npm run android:sync && cd android && ./gradlew assembleDebug",
     "android:release": "npm run android:sync && cd android && ./gradlew assembleRelease",
+    "test": "node --test tests/rules.test.mjs",
+    "test:app": "node --test tests/app.test.mjs",
     "share": "cp app/js/recur.js supabase/functions/bitcal-reminders/recur.js && cp app/js/recur.js app/js/gsync.js app/js/google.js supabase/functions/bitcal-google/"
   },
   "dependencies": {

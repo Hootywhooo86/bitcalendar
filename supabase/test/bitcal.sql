@@ -1,4 +1,4 @@
--- Bitcalendar's tables on the shared 128bit accounts: each account sees only its own, a pre-Clerk
+-- CalenderPix's tables on the shared 128bit accounts: each account sees only its own, a pre-Clerk
 -- account's calendars (and their events and tasks) move into its Clerk account, and deleting removes them.
 \set ON_ERROR_STOP 1
 set client_min_messages = warning;

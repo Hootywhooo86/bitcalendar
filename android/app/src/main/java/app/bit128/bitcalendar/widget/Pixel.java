@@ -3,6 +3,7 @@ package app.bit128.bitcalendar.widget;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.text.TextUtils;
@@ -41,11 +42,22 @@ final class Pixel {
         return p;
     }
 
-    /** The chunky rounded frame every widget sits in. */
+    /** A box with one square step cut out of each corner: how round corners look in pixels. */
+    static void notch(Canvas cv, RectF r, float rx, float ry, Paint p) {
+        float n = Math.max(1f, Math.round(rx * 0.5f));
+        Path s = new Path();
+        s.moveTo(r.left + n, r.top); s.lineTo(r.right - n, r.top); s.lineTo(r.right - n, r.top + n); s.lineTo(r.right, r.top + n);
+        s.lineTo(r.right, r.bottom - n); s.lineTo(r.right - n, r.bottom - n); s.lineTo(r.right - n, r.bottom); s.lineTo(r.left + n, r.bottom);
+        s.lineTo(r.left + n, r.bottom - n); s.lineTo(r.left, r.bottom - n); s.lineTo(r.left, r.top + n); s.lineTo(r.left + n, r.top + n);
+        s.close();
+        cv.drawPath(s, p);
+    }
+
+    /** The chunky frame every widget sits in. */
     static void frame(Canvas cv, float w, float h, float border) {
         float r = Math.min(w, h) * 0.07f;
-        cv.drawRoundRect(new RectF(0, 0, w, h), r, r, fill(LINE));
-        cv.drawRoundRect(new RectF(border, border, w - border, h - border), r * 0.8f, r * 0.8f, fill(PANEL));
+        notch(cv, new RectF(0, 0, w, h), r, r, fill(LINE));
+        notch(cv, new RectF(border, border, w - border, h - border), r * 0.8f, r * 0.8f, fill(PANEL));
     }
 
     /** Text, cut with "…" to fit. y is the top of the line. */

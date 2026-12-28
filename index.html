@@ -3,95 +3,72 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Bitcalendar — 128bit Calendar</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<title>CalenderPix: the 128bit pixel calendar</title>
+<meta name="description" content="CalenderPix: the 128bit pixel-art calendar. Your schedule, but chunkier. Android, Windows and web, with Google Calendar and Tasks syncing in.">
+<meta name="theme-color" content="#0d0d1a">
+<link rel="icon" href="app/icon-192.png">
 <style>
-  * { margin:0; padding:0; box-sizing:border-box; image-rendering:pixelated; }
-  body {
-    background:#0d0d1a; color:#f5f5f5;
-    font-family:'Press Start 2P', monospace;
-    min-height:100vh; display:flex; flex-direction:column; align-items:center;
-    padding:32px 16px;
-  }
-  .scanlines::after {
-    content:""; position:fixed; inset:0; pointer-events:none;
-    background:repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 2px, transparent 2px 4px);
-  }
-  .badge {
-    font-size:10px; color:#ff9f1c; border:3px solid #ff9f1c;
-    padding:8px 12px; margin-bottom:24px; letter-spacing:1px;
-  }
-  h1 { font-size:clamp(24px, 7vw, 48px); color:#b388ff; text-shadow:4px 4px 0 #4a148c; margin-bottom:8px; text-align:center; }
-  .tagline { font-size:11px; color:#9e9e9e; margin-bottom:32px; text-align:center; line-height:1.8; }
-  .widget-label { font-size:9px; color:#ff9f1c; margin-bottom:12px; letter-spacing:1px; }
-  .widget {
-    width:320px; max-width:92vw; background:#1a1a2e; border:6px solid #3d3d5c;
-    border-radius:18px; padding:20px 16px;
-    box-shadow:0 0 0 6px #0d0d1a, 0 0 40px rgba(179,136,255,.25);
-  }
-  .widget-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
-  .widget-head h2 { font-size:12px; color:#b388ff; }
-  .nav { display:flex; gap:8px; }
-  .nav button {
-    font-family:'Press Start 2P',monospace; font-size:10px;
-    background:#2b2b45; color:#f5f5f5; border:0; border-radius:6px;
-    width:32px; height:32px; cursor:pointer; box-shadow:0 3px 0 #17172a;
-  }
-  .nav button:active { transform:translateY(3px); box-shadow:none; }
-  .dow { display:grid; grid-template-columns:repeat(7,1fr); margin-bottom:8px; }
-  .dow span { font-size:8px; color:#9e9e9e; text-align:center; }
-  .days { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
-  .day {
-    font-size:9px; text-align:center; padding:9px 0; border-radius:6px;
-    background:#24243c; color:#cfcfcf; cursor:pointer;
-  }
-  .day.other { opacity:.25; }
-  .day.today { background:#b388ff; color:#0d0d1a; box-shadow:0 0 12px rgba(179,136,255,.7); }
-  .day.has-event::after { content:""; display:block; width:6px; height:6px; background:#ff9f1c; border-radius:50%; margin:4px auto 0; }
+  @font-face { font-family:'Press Start 2P'; src:url('app/fonts/PressStart2P.ttf') format('truetype'); font-display:swap; }
+  :root { --t1:8px; --t2:8px; }
+  @media (min-resolution:1.5dppx) { :root { --t1:9px; --t2:11px; } }
+  * { margin:0; padding:0; box-sizing:border-box; image-rendering:pixelated; corner-shape:notch; }
+  body { background:#0d0d1a; color:#f5f5f5; font:var(--t2)/2 'Press Start 2P', monospace; min-height:100vh; display:flex; flex-direction:column; align-items:center; -webkit-font-smoothing:none; }
+  .scanlines::after { content:""; position:fixed; inset:0; pointer-events:none; background:repeating-linear-gradient(0deg, rgba(0,0,0,.1) 0 1px, transparent 1px 3px); }
+  a { color:#b388ff; }
+  .hero { position:relative; width:100%; height:340px; border-bottom:4px solid #3d3d5c; }
+  .hero canvas { width:100%; height:100%; display:block; background:#1c1a4a; }
+  .hero div { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; padding-top:92px; text-align:center; }
+  h1 { font-size:clamp(24px, 7.4vw, 56px); font-weight:normal; line-height:1.2; color:#b388ff; text-shadow:4px 4px 0 #2a0a5c; margin:16px 0 0; }
+  h1 span { color:#ff9f1c; text-shadow:4px 4px 0 #5a2a00; }
+  .badge { font-size:var(--t1); color:#ff9f1c; border:2px solid #ff9f1c; background:#0d0d1a; padding:4px 10px; border-radius:2px; }
+  .tagline { margin-bottom:24px; }
+  main { display:flex; flex-direction:column; align-items:center; padding:32px 16px; width:100%; }
+  .widget { width:320px; max-width:100%; background:#1a1a2e; border:4px solid; border-color:#5c5c8a #3d3d5c #3d3d5c #5c5c8a; border-radius:4px; padding:16px 14px; margin-top:12px; }
+  .widget-label { font-size:var(--t1); color:#ff9f1c; }
+  .widget-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+  .widget-head h2 { font-size:var(--t2); font-weight:normal; color:#b388ff; }
+  .nav { display:flex; gap:4px; }
+  button { font:inherit; color:inherit; border:0; cursor:pointer; }
+  .nav button { background:#2f2f4e; border-radius:3px; width:32px; height:32px; line-height:0; box-shadow:inset 0 2px 0 #5c5c8a, inset 0 -4px 0 #26263f; }
+  .px { width:8px; height:8px; }
+  .dow, .days { display:grid; grid-template-columns:repeat(7, 1fr); gap:3px; }
+  .dow { margin-bottom:6px; font-size:var(--t1); color:#a9a9c4; text-align:center; }
+  .day { height:34px; line-height:1; border-radius:2px; background:#24243c; color:#dadae6; display:flex; flex-direction:column; gap:5px; align-items:center; justify-content:center; box-shadow:inset 0 -2px 0 rgba(0,0,0,.25); }
+  .day.other { background:none; box-shadow:none; color:#5f5f80; }
+  .day.today { background:#b388ff; color:#0d0d1a; box-shadow:inset 0 2px 0 #dcc8ff, inset 0 -2px 0 #6a35c9; }
+  .day.sel { outline:2px solid #ff9f1c; outline-offset:-2px; }
+  .day.has-event::after { content:""; width:4px; height:4px; background:#ff9f1c; }
   .day.today.has-event::after { background:#0d0d1a; }
-  .events { margin-top:14px; background:#101024; border:4px solid #3d3d5c; border-radius:8px; padding:12px; min-height:64px; }
-  .events h3 { font-size:9px; color:#ff9f1c; margin-bottom:10px; }
-  .events p { font-size:9px; color:#cfcfcf; line-height:2; }
-  .events .none { color:#55556e; }
-  .soon {
-    margin-top:28px; font-size:11px; color:#ff9f1c; text-align:center; line-height:2;
-    border:3px dashed #ff9f1c; padding:16px 20px; max-width:440px;
-  }
-  .launch {
-    margin-top:32px; font-size:12px; background:#b388ff; color:#0d0d1a; text-decoration:none;
-    padding:16px 24px; box-shadow:0 6px 0 #4a148c; letter-spacing:1px;
-  }
-  .launch:active { transform:translateY(6px); box-shadow:none; }
-  .waitlist { margin-top:24px; max-width:420px; width:100%; text-align:center; }
-  .waitlist p { font-size:10px; color:#9e9e9e; margin-bottom:12px; line-height:1.8; }
-  .waitlist form { display:flex; gap:8px; }
-  .waitlist input {
-    flex:1; font-family:'Press Start 2P',monospace; font-size:10px;
-    background:#1a1a2e; border:3px solid #3d3d5c; color:#f5f5f5; padding:12px;
-  }
-  .waitlist button {
-    font-family:'Press Start 2P',monospace; font-size:10px;
-    background:#b388ff; color:#0d0d1a; border:0; padding:12px 16px; cursor:pointer;
-    box-shadow:0 4px 0 #4a148c;
-  }
-  .waitlist button:active { transform:translateY(4px); box-shadow:none; }
-  footer { margin-top:auto; padding-top:32px; font-size:8px; color:#55556e; text-align:center; line-height:2; }
-  footer a { color:#b388ff; text-decoration:none; }
+  .events { margin-top:12px; background:#101024; border:2px solid #3d3d5c; border-radius:2px; padding:12px; min-height:84px; color:#dadae6; }
+  .events h3 { font-size:var(--t2); font-weight:normal; color:#ff9f1c; margin-bottom:6px; }
+  .events .none { color:#8080a3; }
+  .get { display:flex; flex-wrap:wrap; justify-content:center; gap:12px; margin:32px 0 12px; }
+  .get a { display:inline-flex; align-items:center; gap:10px; background:#2f2f4e; color:#f5f5f5; text-decoration:none; padding:14px 18px 18px; line-height:1; border-radius:4px; box-shadow:inset 0 2px 0 #5c5c8a, inset 0 -5px 0 #26263f; }
+  .get a.main { background:#b388ff; color:#0d0d1a; box-shadow:inset 0 2px 0 #dcc8ff, inset 0 -5px 0 #6a35c9; }
+  .get a:hover { filter:brightness(1.12); }
+  .get .px { width:16px; height:16px; }
+  .small { font-size:var(--t1); color:#a9a9c4; text-align:center; max-width:520px; }
+  .feats { list-style:none; display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px; width:100%; max-width:760px; margin-top:32px; }
+  .feats li { background:#1a1a2e; border:2px solid #3d3d5c; border-radius:3px; padding:14px; color:#dadae6; }
+  .feats b { display:flex; align-items:center; gap:8px; font-weight:normal; color:#ff9f1c; margin-bottom:6px; }
+  footer { margin-top:auto; padding:24px 16px; font-size:var(--t1); color:#8080a3; text-align:center; }
+  :focus-visible { outline:2px solid #ff9f1c; outline-offset:2px; }
 </style>
 </head>
 <body class="scanlines">
-  <div class="badge">128BIT FAMILY</div>
-  <h1>BITCALENDAR</h1>
-  <p class="tagline">your schedule, but chunkier.<br>widget-first. pixel-always.</p>
-
-  <div class="widget-label">&#9654; LIVE WIDGET MOCK — TAP AROUND</div>
+  <header class="hero"><canvas id="scene" data-scene="0" data-px="4"></canvas><div>
+    <span class="badge">128BIT FAMILY</span>
+    <h1>CALENDER<span>PIX</span></h1>
+  </div></header>
+  <main>
+  <p class="tagline">your schedule, but chunkier.</p>
+  <div class="widget-label">THE WIDGET. TAP AROUND</div>
   <div class="widget">
     <div class="widget-head">
       <h2 id="monthYear">—</h2>
       <div class="nav">
-        <button id="prev" aria-label="previous month">&#9664;</button>
-        <button id="next" aria-label="next month">&#9654;</button>
+        <button id="prev" aria-label="previous month"><i data-icon="left"></i></button>
+        <button id="next" aria-label="next month"><i data-icon="right"></i></button>
       </div>
     </div>
     <div class="dow"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div>
@@ -102,32 +79,31 @@
     </div>
   </div>
 
-  <a class="launch" href="app/">&#9654; OPEN THE APP</a>
-  <div class="soon">
-    WEB APP IS LIVE &mdash; CONNECT GOOGLE<br>
-    <span style="color:#9e9e9e">home-screen widget coming soon...</span>
+  <div class="get">
+    <a class="main" href="app/"><i data-icon="month"></i>OPEN IN YOUR BROWSER</a>
+    <a id="apk" href="https://github.com/Hootywhooo86/bitcalendar/releases/latest"><i data-icon="phone"></i>ANDROID</a>
+    <a id="exe" href="https://github.com/Hootywhooo86/bitcalendar/releases/latest"><i data-icon="pc"></i>WINDOWS</a>
   </div>
-
-  <div class="waitlist">
-    <p>want it on your home screen first?<br>drop your email, we'll ping you.</p>
-    <!-- TODO: replace with your Formspree endpoint, e.g. https://formspree.io/f/xxxxxx -->
-    <form action="https://formspree.io/f/REPLACE_ME" method="POST">
-      <input type="email" name="email" placeholder="you@email.com" required>
-      <button type="submit">PING ME</button>
-    </form>
-  </div>
-
+  <p class="small" id="ver">Free. Android: open the file on your phone and allow installing it.</p>
+  <ul class="feats">
+    <li><b><i data-icon="phone"></i>HOME SCREEN</b>Your month and what's next, right on your phone.</li>
+    <li><b><i data-icon="sync"></i>GOOGLE FEEDS IN</b>Calendars, invites and tasks copy over and stay in sync.</li>
+    <li><b><i data-icon="bell"></i>REMINDERS</b>On your phone and your PC, even with the app closed.</li>
+  </ul>
+  </main>
   <footer>
-    a 128bit app by <a href="https://github.com/Hootywhooo86">Hootywhooo86</a><br>
-    bitcalendar &bull; 128bit family
+    a 128bit app by <a href="https://github.com/Hootywhooo86">Hootywhooo86</a>
   </footer>
 
-<script>
+<script type="module">
+  import { drawIcons } from './app/js/icons.js';
+  import { drawScenes } from './app/js/scene.js';
+  drawIcons();
   const MONTHS = ['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
-  // demo events keyed by ISO date — the real app syncs the 128bit event feed
+  // demo events keyed by local date
   const DEMO = {};
   const today = new Date();
-  const iso = d => d.toISOString().slice(0,10);
+  const iso = d => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
   DEMO[iso(today)] = ['+ Morning quest: log workout', '+ Call mom back'];
   const sat = new Date(today); sat.setDate(sat.getDate() + ((6 - sat.getDay() + 7) % 7));
   DEMO[iso(sat)] = ['+ Birthday dinner @ Nana\'s 5ish'];
@@ -138,43 +114,38 @@
   const eventTitle = document.getElementById('eventTitle');
   const eventList = document.getElementById('eventList');
 
+  let picked = today;
   function render() {
     monthYear.textContent = MONTHS[view.getMonth()] + ' ' + view.getFullYear();
+    document.getElementById('scene').dataset.scene = view.getMonth();
+    drawScenes();
     daysEl.innerHTML = '';
-    const y = view.getFullYear(), m = view.getMonth();
-    const first = new Date(y, m, 1).getDay();
-    const count = new Date(y, m + 1, 0).getDate();
-    for (let i = 0; i < first; i++) {
-      const d = document.createElement('div');
-      d.className = 'day other';
-      d.textContent = new Date(y, m, 1 - first + i).getDate();
-      daysEl.appendChild(d);
-    }
-    for (let d = 1; d <= count; d++) {
-      const date = new Date(y, m, d);
-      const el = document.createElement('div');
-      el.className = 'day';
-      el.textContent = d;
-      const key = iso(date);
-      if (DEMO[key]) el.classList.add('has-event');
-      if (key === iso(today)) el.classList.add('today');
-      el.onclick = () => showEvents(date);
+    const y = view.getFullYear(), m = view.getMonth(), first = new Date(y, m, 1).getDay();
+    const cells = Math.ceil((first + new Date(y, m + 1, 0).getDate()) / 7) * 7;
+    for (let i = 0; i < cells; i++) {
+      const date = new Date(y, m, 1 - first + i), key = iso(date), el = document.createElement('button');
+      el.className = ['day', date.getMonth() !== m && 'other', DEMO[key] && 'has-event', key === iso(today) && 'today', key === iso(picked) && 'sel'].filter(Boolean).join(' ');
+      el.textContent = date.getDate();
+      el.onclick = () => { picked = date; render(); };
       daysEl.appendChild(el);
     }
-    showEvents(today);
-  }
-  function showEvents(date) {
-    const key = iso(date);
-    const isToday = key === iso(today);
-    eventTitle.textContent = isToday ? 'TODAY' : MONTHS[date.getMonth()] + ' ' + date.getDate();
-    const evts = DEMO[key];
-    eventList.innerHTML = evts
-      ? evts.map(e => `<p>${e}</p>`).join('')
-      : '<p class="none">no quests scheduled...</p>';
+    const evts = DEMO[iso(picked)];
+    eventTitle.textContent = iso(picked) === iso(today) ? 'TODAY' : MONTHS[picked.getMonth()] + ' ' + picked.getDate();
+    eventList.innerHTML = evts ? evts.map(e => `<p>${e}</p>`).join('') : '<p class="none">no quests scheduled...</p>';
   }
   document.getElementById('prev').onclick = () => { view.setMonth(view.getMonth() - 1); render(); };
   document.getElementById('next').onclick = () => { view.setMonth(view.getMonth() + 1); render(); };
   render();
+  addEventListener('resize', () => drawScenes());
+  // Point the download buttons straight at the newest files; without an answer they open the release page.
+  fetch('https://api.github.com/repos/Hootywhooo86/bitcalendar/releases/latest').then(r => r.ok ? r.json() : null).then(rel => {
+    if (!rel) return;
+    for (const [id, want] of [['apk', /\.apk$/i], ['exe', /Setup.*\.exe$/i]]) {
+      const f = rel.assets.find(a => want.test(a.name));
+      if (f) document.getElementById(id).href = f.browser_download_url;
+    }
+    document.getElementById('ver').prepend(`Version ${rel.tag_name.replace(/^v/, '')}. `);
+  }).catch(() => {});
 </script>
 </body>
 </html>

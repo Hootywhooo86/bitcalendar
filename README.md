@@ -1,4 +1,6 @@
-# Bitcalendar
+# CalenderPix
+
+Used to be called Bitcalendar. The repo, app id (`app.bit128.bitcalendar`), database tables (`bitcal_*`) and storage keys keep the old name on purpose: changing them would break updates, saved data and Google sign-in.
 
 A widget-first pixel calendar app in the **128bit family** — your schedule, but chunkier.
 
@@ -6,7 +8,7 @@ Landing page is live via GitHub Pages: https://hootywhooo86.github.io/bitcalenda
 
 ## What this is
 
-Bitcalendar is Daniel's 128bit-family take on the calendar: month view, events, and reminders with a chunky pixel aesthetic — designed **widget-first**, like Railway Time. The home-screen widget is the product: glanceable month grid, today highlighted, event dots, tap through to the day.
+CalenderPix is Daniel's 128bit-family take on the calendar: month view, events, and reminders with a chunky pixel aesthetic — designed **widget-first**, like Railway Time. The home-screen widget is the product: glanceable month grid, today highlighted, event dots, tap through to the day.
 
 ## Product brief (starter — Daniel's call on the concept)
 
@@ -30,13 +32,13 @@ Bitcalendar is Daniel's 128bit-family take on the calendar: month view, events, 
 
 ## The web app (`app/`)
 
-Live at https://hootywhooo86.github.io/bitcalendar/app/ — a static page, no build step. Same look as the landing mock. **Bitcalendar is the calendar now:** your events live in your 128bit account; Google is just something it can copy from.
+Live at https://hootywhooo86.github.io/bitcalendar/app/ — a static page, no build step. Pixel art throughout: 8x8 icons (`js/icons.js`), a scene for every month (`js/scene.js`). Tests: `npm test` (repeat rules) and `npm run test:app` (the app in a browser). **CalenderPix is the calendar now:** your events live in your 128bit account; Google is just something it can copy from.
 
 - **128bit account:** sign in (email + password, or an emailed link — same account as 128bit Play and Tracker). Calendars, events and tasks sync to every device, live. Signed out, it still works as a calendar on that one device, and whatever you add moves into your account when you sign in.
 - **Your own calendars + task lists:** make as many as you like (name, color, usual reminder); show/hide syncs too.
-- **Google feeds in:** connect a Google account and every calendar (yours, shared, subscribed), event and task list is copied in — repeats, skipped days and moved occurrences included. After that it pulls only what changed (new invites, edits) whenever Bitcalendar is open (on open, every 10 min, and SYNC). Anything you change or delete in Bitcalendar stays your way; Google won't overwrite it. Answering an invite (GOING / MAYBE / NOT GOING) goes back to Google so the organizer sees it. Remove the Google account when you're done with Google — keep the copied events or drop them.
+- **Google feeds in:** connect a Google account and every calendar (yours, shared, subscribed), event and task list is copied in — repeats, skipped days and moved occurrences included. After that it pulls only what changed (new invites, edits) whenever CalenderPix is open (on open, every 10 min, and SYNC). Anything you change or delete in CalenderPix stays your way; Google won't overwrite it. Answering an invite (GOING / MAYBE / NOT GOING) goes back to Google so the organizer sees it. Remove the Google account when you're done with Google — keep the copied events or drop them.
 - **Views:** month, week (3 days on phones), day, list. Sidebar is the landing widget: mini month with dots, the day's quests, **Up next** countdowns.
-- **Events:** create, edit, duplicate, delete, drag to move; all-day or timed; repeats (daily / weekdays / weekly / monthly / yearly, and any Google rule is kept as-is); "this event or all events"; reminders; colors; location + notes. Times stay put across daylight saving.
+- **Events:** create, edit, duplicate, delete, drag to move; all-day or timed; repeats (daily / weekdays / weekly / monthly / yearly, and any Google rule is kept as-is); "this event, this and later ones, or all of them"; reminders; colors; location + notes. Times stay put across daylight saving.
 - **Tasks:** Overdue / Today / Upcoming / Someday / Done, on the calendar by due date.
 - **Install it:** it's a PWA — "Add to Home Screen" / "Install app". Opens offline with what the device last saw.
 - **Push reminders:** Settings → PUSH REMINDERS. Arrive even when the app is closed; tapping one opens the event. (iPhone: add to Home Screen first — iOS only allows push for installed web apps.)
@@ -71,23 +73,23 @@ With a Clerk publishable key in `app/config.js` (`clerkPublishableKey`), Clerk d
 4. **Credentials → Create credentials → OAuth client ID → Web application.** Under **Authorized JavaScript origins** add `https://hootywhooo86.github.io` (and `http://localhost:8000` for local testing).
 5. Put the client ID in `app/config.js` (`googleClientId`). Without it, the app asks for one on **Connect Google**.
 
-Google sign-in happens in the browser and its tokens stay in that tab (an hour at a time; **RECONNECT** is one click). So Google syncs while Bitcalendar is open somewhere — not from a server.
+Google sign-in happens in the browser and its tokens stay in that tab (an hour at a time; **RECONNECT** is one click). So Google syncs while CalenderPix is open somewhere — not from a server.
 
 Run locally: `python3 -m http.server 8000` in the repo root, then open http://localhost:8000/app/.
 
-Code: `app/js/cloud.js` (128bit account + tables), `gsync.js` (Google → Bitcalendar mapping + incremental sync), `google.js` (Google sign-in + API), `recur.js` (repeat rules, time-zone aware), `local.js` (signed-out device calendar), `store.js` (everything the views read and every edit), `views.js`, `modals.js`, `app.js`; `sw.js` (offline + push).
+Code: `app/js/cloud.js` (128bit account + tables), `gsync.js` (Google → CalenderPix mapping + incremental sync), `google.js` (Google sign-in + API), `recur.js` (repeat rules, time-zone aware), `local.js` (signed-out device calendar), `store.js` (everything the views read and every edit), `views.js`, `modals.js`, `app.js`; `sw.js` (offline + push).
 
 ## Android app (`android/`)
 
 Capacitor 8 wrapping `app/` (`app.bit128.bitcalendar`, Android 7+). Everything the web app does, plus:
 
-- **Home-screen widgets** (the README's "widget is the product"): **Month** (4×4: today lit, dots on busy days, tap a day to open it, ◀ ▶ to flip months) and **Up next** (4×2: next events with countdowns). Long-press the home screen → Widgets → Bitcalendar. Drawn natively in the landing mock's pixel style (`android/app/src/main/java/app/bit128/bitcalendar/widget/`); the app feeds them through the `BitcalWidget` plugin.
+- **Home-screen widgets** (the README's "widget is the product"): **Month** (4×4: today lit, dots on busy days, tap a day to open it, ◀ ▶ to flip months) and **Up next** (4×2: next events with countdowns). Long-press the home screen → Widgets → CalenderPix. Drawn natively in the landing mock's pixel style (`android/app/src/main/java/app/bit128/bitcalendar/widget/`); the app feeds them through the `BitcalWidget` plugin.
 - **Reminders on the phone:** the next two weeks are scheduled as Android notifications, so they arrive offline and with the app closed. Tapping one opens the event.
 - Emailed sign-in links open the app (`app.bit128.bitcalendar://auth`). Add that to Supabase → Authentication → Redirect URLs.
 - Google is connected from the Windows app or the web (Google doesn't allow sign-in inside apps); once it's in your account, it shows on the phone too.
 
 - **Google on the phone:** CONNECT GOOGLE uses Android's own Google account picker (Google blocks sign-in inside app web views), and fresh tokens come silently after that. Google recognizes the app by package name + signing key, so the Google Cloud project needs an **Android** OAuth client: package `app.bit128.bitcalendar`, SHA-1 `19:63:CB:2A:0E:B6:5E:36:91:33:30:31:77:F9:F2:EF:4F:A6:FF:17`. Made in the "My First Project" Google Cloud project: client `1012359882272-rd0j38ktfeaqndb45j808og34qa5cua8.apps.googleusercontent.com` (nothing in the app refers to it; Google matches the package and key). That project's Data access needs the Calendar and Tasks scopes, and while it's in Testing, everyone who signs in must be a test user.
-- **Updates:** when a newer release is on GitHub, the app shows "BITCALENDAR x.y.z IS OUT · UPDATE"; it downloads the APK and Android installs it over the old one.
+- **Updates:** when a newer release is on GitHub, the app shows "CALENDERPIX x.y.z IS OUT · UPDATE"; it downloads the APK and Android installs it over the old one.
 
 ### Updates and the signing key
 
@@ -106,7 +108,7 @@ Electron, same app, plus:
 
 Google setup for the desktop app: Google Cloud → Credentials → **Create OAuth client ID → Desktop app** (same project as the web client, same Calendar + Tasks APIs and test users). Paste its client ID and secret into the app's **Settings** (or put them in `desktop/config.json` / the `GOOGLE_DESKTOP_CLIENT_*` secrets to build them in). Desktop-app secrets aren't secret by Google's design; they ship inside the app.
 
-Build: `cd desktop && npm ci && npm run dist` (on Windows; on Linux it needs Wine) → `desktop/dist/Bitcalendar-Setup-<version>.exe`: one installer for every 64-bit Windows 10/11 PC (Intel/AMD and ARM; it installs the right one). Run from source: `npm start`. Unsigned, so Windows SmartScreen asks once: **More info → Run anyway**.
+Build: `cd desktop && npm ci && npm run dist` (on Windows; on Linux it needs Wine) → `desktop/dist/CalenderPix-Setup-<version>.exe`: one installer for every 64-bit Windows 10/11 PC (Intel/AMD and ARM; it installs the right one). Run from source: `npm start`. Unsigned, so Windows SmartScreen asks once: **More info → Run anyway**.
 
 ## Builds (GitHub Actions)
 
@@ -117,9 +119,9 @@ After changing library versions, run `npm run vendor` (rebundles `app/vendor/`).
 ## Architecture (128bit family standard)
 
 - **One 128bit account** across all apps from day one.
-- **Shared event schema** — Bitcalendar emits `event.created`, `event.reminded` and reads the family feed (e.g. `workout.logged` → streak day marked).
+- **Shared event schema** — CalenderPix emits `event.created`, `event.reminded` and reads the family feed (e.g. `workout.logged` → streak day marked).
 - **Family event feed** — `supabase/family-feed.sql` in this repo (same block as 128bitPlay's setup SQL — keep them in step). Run once in the Supabase SQL Editor.
-- **Bitcalendar's tables** — `supabase/bitcalendar.sql` (`bitcal_calendars`, `bitcal_events`, `bitcal_tasks`, `bitcal_push`, plus server-only `bitcal_sent` / `bitcal_vapid`).
+- **CalenderPix's tables** — `supabase/bitcalendar.sql` (`bitcal_calendars`, `bitcal_events`, `bitcal_tasks`, `bitcal_push`, plus server-only `bitcal_sent` / `bitcal_vapid`).
 - **Monetization:** 128bit Pro bundle subscription across all apps (default assumption).
 
 ## For Carlos

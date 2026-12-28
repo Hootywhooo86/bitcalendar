@@ -1,5 +1,6 @@
 // The "ON THIS DEVICE" calendar: events and tasks kept in this browser's localStorage.
-import { addDays, daysBetween, parseYmd, startOfDay, ymd, withTime } from './dates.js';
+import { addDays, parseYmd, startOfDay, ymd, withTime } from './dates.js';
+import { expand } from './recur.js';
 
 const KEY = 'bitcal.local.v1';
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -33,45 +34,22 @@ function seed() {
 let db = load();
 save();
 
-const FREQ_STEP = { DAILY: 1, WEEKLY: 7 };
-
-// Yields [start, end] for each occurrence of a stored event that overlaps [min, max).
-function* occurrences(e, min, max) {
+const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const utcDay = d => new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+// A stored event the way recur.js wants it (all-day events count in UTC days there).
+export function forRule(e) {
   const start = new Date(e.start), end = new Date(e.end);
-  const span = e.allDay ? daysBetween(start, end) : end - start;
-  const endOf = s => e.allDay ? addDays(s, span) : new Date(s.getTime() + span);
-  if (!e.rrule) { if (start < max && end > min) yield [start, end]; return; }
-  const freq = /FREQ=(\w+)/.exec(e.rrule)?.[1];
-  const weekdays = /BYDAY=MO,TU,WE,TH,FR/.test(e.rrule);
-  const until = /UNTIL=(\d{8})/.exec(e.rrule)?.[1];
-  const last = until ? addDays(parseYmd(`${until.slice(0, 4)}-${until.slice(4, 6)}-${until.slice(6)}`), 1) : null;
-  const step = weekdays ? 1 : FREQ_STEP[freq];
-  // Skip straight to the range for day-based rules instead of walking from the first occurrence.
-  const spanDays = e.allDay ? span : Math.ceil(span / 86400000);
-  let i = step ? Math.max(0, Math.floor(daysBetween(start, min) / step) - Math.ceil(spanDays / step) - 1) : 0;
-  for (let n = 0; n < 4000; i++, n++) {
-    let s;
-    if (step) s = addDays(start, i * step);
-    else if (freq === 'MONTHLY') s = new Date(start.getFullYear(), start.getMonth() + i, start.getDate(), start.getHours(), start.getMinutes());
-    else if (freq === 'YEARLY') s = new Date(start.getFullYear() + i, start.getMonth(), start.getDate(), start.getHours(), start.getMinutes());
-    else return;
-    if (s >= max || (last && s >= last)) return;
-    if (!step && s.getDate() !== start.getDate()) continue; // no Feb 30th
-    if (weekdays && (s.getDay() === 0 || s.getDay() === 6)) continue;
-    if (e.exdates?.includes(ymd(s))) continue;
-    const eEnd = endOf(s);
-    if (eEnd > min) yield [s, eEnd];
-  }
+  return { start: e.allDay ? utcDay(start) : start, end: e.allDay ? utcDay(end) : end, allDay: e.allDay, tz: TZ, rrule: e.rrule, exdates: e.exdates };
 }
 
 export function listEvents(cal, min, max) {
   const out = [];
   for (const e of db.events) {
-    for (const [s, en] of occurrences(e, min, max)) {
+    for (const { start: s, end: en } of expand(forRule(e), min, max)) {
       const id = e.rrule ? `${e.id}::${ymd(s)}` : e.id;
       out.push({
         uid: `${cal.key}|${id}`, id, calKey: cal.key, title: e.title || '(no title)', start: s, end: en,
-        allDay: e.allDay, location: e.location, description: e.description, colorId: e.colorId,
+        allDay: e.allDay, day: ymd(s), location: e.location, description: e.description, colorId: e.colorId,
         seriesId: e.rrule ? e.id : null, rrule: e.rrule, reminder: e.reminder, editable: true,
       });
     }
@@ -98,7 +76,7 @@ function fromDraft(d) {
 }
 
 export function insertEvent(draft) {
-  const e = { id: newId(), exdates: [], rrule: draft.rrule || null, reminder: null, ...fromDraft(draft) };
+  const e = { id: newId(), exdates: draft.exdates || [], rrule: draft.rrule || null, reminder: null, ...fromDraft(draft) };
   db.events.push(e); save();
   return e.id;
 }
@@ -109,8 +87,12 @@ export function updateSeries(id, draft) {
   if (!e) throw new Error('Event not found');
   Object.assign(e, fromDraft(draft), { seed: false }); // edited samples count as the person's own
   if (draft.rrule !== undefined) e.rrule = draft.rrule || null;
+  if (draft.exdates) e.exdates = draft.exdates;
   save();
 }
+
+// Ends a series early (its later days are gone or live on as another event).
+export function setRule(id, rrule) { const e = getSeries(id); if (e) { e.rrule = rrule; e.seed = false; save(); } }
 
 export function removeSeries(id) { db.events = db.events.filter(e => e.id !== id); save(); }
 

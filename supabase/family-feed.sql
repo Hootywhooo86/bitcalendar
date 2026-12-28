@@ -79,7 +79,7 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- Every table that holds someone's things, and its owner column. A new 128bit table goes here.
--- (Bitcalendar's events and tasks follow their calendar.)
+-- (CalenderPix's events and tasks follow their calendar.)
 create or replace function public.account_columns() returns table (tbl regclass, col text)
 language sql stable set search_path = public as $$
   select to_regclass('public.' || t), c from (values

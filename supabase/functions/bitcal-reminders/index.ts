@@ -1,4 +1,4 @@
-// Bitcalendar push reminders. pg_cron calls this every minute (supabase/bitcalendar-reminders.sql).
+// CalenderPix push reminders. pg_cron calls this every minute (supabase/bitcalendar-reminders.sql).
 // It finds reminders that are due, sends each one once to every browser that signed up for them,
 // and forgets browsers that unsubscribed. Safe to call more often: bitcal_sent stops repeats.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';

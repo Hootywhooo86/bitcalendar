@@ -1,9 +1,9 @@
--- Bitcalendar's own storage in the 128bit Supabase project. Run once in Supabase → SQL Editor (safe to
+-- CalenderPix's own storage in the 128bit Supabase project. Run once in Supabase → SQL Editor (safe to
 -- run again). Every row belongs to one 128bit account (account_sub(): the signed-in token's account, a
 -- Clerk user ID user_… or a pre-Clerk sign-in's id); row-level security keeps it that way.
 
 -- Who's signed in. Comes from family-feed.sql (the block every 128bit app shares); made here as well
--- when that hasn't been run yet, the same way, so Bitcalendar works on its own.
+-- when that hasn't been run yet, the same way, so CalenderPix works on its own.
 create table if not exists public.account_links (
   old_id text primary key,
   new_id text not null,
@@ -43,7 +43,7 @@ create unique index if not exists bitcal_calendars_ext on public.bitcal_calendar
 -- Events. All-day events store midnight UTC of their first day; end is exclusive.
 -- rrule: RFC 5545 rule without "RRULE:"; exdates: skipped days (YYYY-MM-DD in tz).
 -- until_at: last occurrence start (null = forever), so range queries can skip ended series.
--- edited: changed in Bitcalendar, so the Google mirror leaves it alone.
+-- edited: changed in CalenderPix, so the Google mirror leaves it alone.
 create table if not exists public.bitcal_events (
   id uuid primary key default gen_random_uuid(),
   user_id text not null default public.account_sub(),
@@ -169,9 +169,9 @@ begin
   end loop;
 end $$;
 
--- Google → Bitcalendar mirror. rows: [{ext_id, title, starts_at, …} | {ext_id, cancelled:true}],
+-- Google → CalenderPix mirror. rows: [{ext_id, title, starts_at, …} | {ext_id, cancelled:true}],
 -- optionally with skip_master/skip_date to drop one day from a series. Rows edited in
--- Bitcalendar (or deleted here) are left alone.
+-- CalenderPix (or deleted here) are left alone.
 create or replace function public.bitcal_mirror(cal uuid, rows jsonb) returns int
 language plpgsql security invoker set search_path = public as $$
 declare r jsonb; n int := 0; owner text;

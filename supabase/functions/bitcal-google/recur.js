@@ -1,4 +1,4 @@
-// Repeat rules (RFC 5545 RRULE subset that Google and Bitcalendar write), expanded in the event's own
+// Repeat rules (RFC 5545 RRULE subset that Google and CalenderPix write), expanded in the event's own
 // time zone so 9am stays 9am across daylight saving. No imports: the reminder Edge Function uses this
 // same file (supabase/functions/bitcal-reminders/recur.js is a copy; keep them in step).
 //

@@ -22,6 +22,16 @@ on:
         default: ''
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm test
+      - run: npm i --no-save --ignore-scripts playwright@1 && npx playwright install --with-deps chromium
+      - run: npm run test:app
+
   android:
     runs-on: ubuntu-latest
     steps:
@@ -53,7 +63,7 @@ jobs:
           chmod +x gradlew
           ./gradlew testDebugUnitTest --no-daemon   # widgets inflate + draw like on a home screen
           mkdir -p ../out
-          NAME="Bitcalendar-${VERSION//\//-}"
+          NAME="CalenderPix-${VERSION//\//-}"
           if [ -n "$BITCAL_STORE_FILE" ]; then
             # Signed with the app's permanent key, so it installs over the last version.
             ./gradlew assembleRelease --no-daemon
@@ -95,7 +105,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v') || inputs.release != ''
-    needs: [android, windows]
+    needs: [test, android, windows]
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
@@ -104,10 +114,10 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.release || github.ref_name }}
-          name: Bitcalendar ${{ inputs.release || github.ref_name }}
+          name: CalenderPix ${{ inputs.release || github.ref_name }}
           target_commitish: ${{ github.sha }}
           files: out/*
           generate_release_notes: true
           body: |
-            **Android:** download the `.apk` on your phone, open it, allow "install unknown apps". Widgets: long-press the home screen → Widgets → Bitcalendar.
-            **Windows:** `Bitcalendar-Setup-*.exe`, one installer for any 64-bit Windows 10/11 PC (Intel/AMD or ARM). Unsigned, so SmartScreen asks once: More info → Run anyway.
+            **Android:** download the `.apk` on your phone, open it, allow "install unknown apps". Widgets: long-press the home screen → Widgets → CalenderPix.
+            **Windows:** `CalenderPix-Setup-*.exe`, one installer for any 64-bit Windows 10/11 PC (Intel/AMD or ARM). Unsigned, so SmartScreen asks once: More info → Run anyway.

@@ -1,4 +1,5 @@
-// Bitcalendar for Windows. Same app as the web (../app, packed as resources/app-web), plus:
+// CalenderPix for Windows (was Bitcalendar: the package name and .exe name keep it, because people's data folder,
+// start-with-Windows entry and taskbar pins hang off them). Same app as the web (../app, packed as resources/app-web), plus:
 // lives in the tray, can start with Windows, shows reminders as Windows notifications,
 // and keeps Google syncing in the background (google.js).
 const { app, BrowserWindow, Menu, Notification, Tray, ipcMain, nativeImage, net, protocol, safeStorage, shell } = require('electron');
@@ -73,7 +74,7 @@ function show() {
 function createWindow() {
   win = new BrowserWindow({
     width: 1320, height: 860, minWidth: 380, minHeight: 560, show: !process.argv.includes('--hidden'),
-    backgroundColor: '#0d0d1a', title: 'Bitcalendar', icon: ICON, autoHideMenuBar: true,
+    backgroundColor: '#0d0d1a', title: 'CalenderPix', icon: ICON, autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false },
   });
   win.removeMenu();
@@ -89,7 +90,7 @@ function createWindow() {
     win.hide();
     if (!toldAboutTray && Notification.isSupported()) {
       toldAboutTray = true;
-      new Notification({ title: 'Bitcalendar is still here', body: 'It keeps your reminders and Google sync going from the tray. Right-click the tray icon to quit.', icon: ICON }).show();
+      new Notification({ title: 'CalenderPix is still here', body: 'It keeps your reminders and Google sync going from the tray. Right-click the tray icon to quit.', icon: ICON }).show();
     }
   });
 }
@@ -97,7 +98,7 @@ function createWindow() {
 function trayMenu() {
   const next = reminders.next();
   return Menu.buildFromTemplate([
-    { label: 'Open Bitcalendar', click: show },
+    { label: 'Open CalenderPix', click: show },
     { label: 'New event', click: () => { show(); send('command', 'new'); } },
     { label: 'Sync now', click: () => send('command', 'sync') },
     { type: 'separator' },
@@ -133,7 +134,7 @@ app.whenReady().then(() => {
   const img = nativeImage.createFromPath(path.join(__dirname, 'build', 'tray.png'));
   img.addRepresentation({ scaleFactor: 2, buffer: fs.readFileSync(path.join(__dirname, 'build', 'tray@2x.png')) });
   tray = new Tray(img);
-  tray.setToolTip('Bitcalendar');
+  tray.setToolTip('CalenderPix');
   tray.setContextMenu(trayMenu());
   tray.on('click', () => (win && win.isVisible() && win.isFocused() ? win.hide() : show()));
   tray.on('right-click', () => tray.setContextMenu(trayMenu()));

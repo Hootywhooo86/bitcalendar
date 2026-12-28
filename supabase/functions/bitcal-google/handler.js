@@ -1,4 +1,4 @@
-// Google → Bitcalendar on the server, with the Google token Clerk keeps for each person (they signed in
+// Google → CalenderPix on the server, with the Google token Clerk keeps for each person (they signed in
 // with Google through Clerk and allowed Calendar + Tasks). Phones and computers only read the result.
 //
 //   POST {action: 'sync'}   (Authorization: Bearer <Clerk session token>)  → sync me now
@@ -39,7 +39,7 @@ export function createHandler({ verify, dbFor, status, clerkSecret, fetch = glob
 
   async function syncUser(userId) {
     const tok = await googleToken(userId);
-    if (!tok) return status.set(userId, { status: 'NOT CONNECTED', error: 'Sign in with Google (or connect Google) in Bitcalendar' });
+    if (!tok) return status.set(userId, { status: 'NOT CONNECTED', error: 'Sign in with Google (or connect Google) in CalenderPix' });
     if (tok.scopes.length && !tok.scopes.some(s => s.includes('/auth/calendar'))) {
       return status.set(userId, { status: 'NEEDS CALENDAR ACCESS', error: 'Connect Google again and allow Calendar + Tasks' });
     }
@@ -51,7 +51,7 @@ export function createHandler({ verify, dbFor, status, clerkSecret, fetch = glob
       return status.set(userId, { email: acc.email, status: 'SYNCED', error: null, synced_at: new Date(now()).toISOString(), changes: n.events + n.tasks });
     } catch (e) {
       const signedOut = e instanceof AuthError;
-      return status.set(userId, { email: acc.email, status: signedOut ? 'GOOGLE SIGNED OUT' : 'SYNC FAILED', error: signedOut ? 'Connect Google again in Bitcalendar' : String(e.message || e) });
+      return status.set(userId, { email: acc.email, status: signedOut ? 'GOOGLE SIGNED OUT' : 'SYNC FAILED', error: signedOut ? 'Connect Google again in CalenderPix' : String(e.message || e) });
     }
   }
 

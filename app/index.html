@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#0d0d1a">
-<title>Bitcalendar</title>
+<title>CalenderPix</title>
 <link rel="stylesheet" href="style.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -14,35 +14,37 @@
 </head>
 <body class="scanlines">
   <header class="topbar">
-    <button id="menuBtn" class="btn icon mobile" aria-label="calendars">&#9776;</button>
-    <a class="logo" href="../" title="back to bitcalendar">BITCAL<span>ENDAR</span></a>
+    <button id="menuBtn" class="btn icon mobile" aria-label="calendars"><i data-icon="menu"></i></button>
+    <button id="logo" class="logo" title="go to today">CALENDER<span>PIX</span></button>
     <div class="nav">
-      <button id="prevBtn" class="btn icon" aria-label="previous">&#9664;</button>
-      <button id="todayBtn" class="btn">TODAY</button>
-      <button id="nextBtn" class="btn icon" aria-label="next">&#9654;</button>
+      <button id="prevBtn" class="btn icon" aria-label="previous"><i data-icon="left"></i></button>
+      <button id="todayBtn" class="btn" title="today (T)">TODAY</button>
+      <button id="nextBtn" class="btn icon" aria-label="next"><i data-icon="right"></i></button>
     </div>
     <h2 id="rangeTitle">—</h2>
-    <div class="views" role="tablist">
-      <button class="btn" data-mode="month" title="month (M)">MONTH</button>
-      <button class="btn" data-mode="week" title="week (W)">WEEK</button>
-      <button class="btn" data-mode="day" title="day (D)">DAY</button>
-      <button class="btn" data-mode="agenda" title="agenda (A)">LIST</button>
+    <div class="views" role="group" aria-label="view">
+      <button class="btn" data-mode="month" title="month (M)"><i data-icon="month"></i>MONTH</button>
+      <button class="btn" data-mode="week" title="week (W)"><i data-icon="week"></i>WEEK</button>
+      <button class="btn" data-mode="day" title="day (D)"><i data-icon="day"></i>DAY</button>
+      <button class="btn" data-mode="agenda" title="agenda (A)"><i data-icon="list"></i>LIST</button>
     </div>
+    <button id="searchBtn" class="btn icon mobile" aria-label="search"><i data-icon="search"></i></button>
     <input id="search" type="search" placeholder="SEARCH" aria-label="search events" autocomplete="off">
-    <button id="tasksBtn" class="btn" title="tasks">&#9635; TASKS</button>
-    <button id="newBtn" class="btn primary" title="new event (N)">+ NEW</button>
-    <button id="acctBtn" class="acct-btn" aria-label="accounts"><span>SIGN IN</span></button>
+    <button id="tasksBtn" class="btn" title="tasks" aria-label="tasks"><i data-icon="tasks"></i><span>TASKS</span></button>
+    <button id="newBtn" class="btn primary" title="new event (N)" aria-label="new event"><i data-icon="plus"></i><span>NEW</span></button>
+    <button id="acctBtn" class="btn acct-btn" aria-label="accounts"><span>SIGN IN</span></button>
   </header>
   <div id="banner"></div>
 
   <div class="layout">
     <aside id="sidebar">
       <div class="widget">
+        <canvas id="miniScene" class="scene" data-scene="0" data-px="2"></canvas>
         <div class="widget-head">
           <h2 id="miniTitle">—</h2>
           <div class="wnav">
-            <button id="miniPrev" class="btn icon" aria-label="previous month">&#9664;</button>
-            <button id="miniNext" class="btn icon" aria-label="next month">&#9654;</button>
+            <button id="miniPrev" class="btn icon" aria-label="previous month"><i data-icon="left"></i></button>
+            <button id="miniNext" class="btn icon" aria-label="next month"><i data-icon="right"></i></button>
           </div>
         </div>
         <div class="dow" id="miniDow"></div>
@@ -54,26 +56,26 @@
       </div>
 
       <section class="panel">
-        <h3>&#9654; UP NEXT</h3>
+        <h3><i data-icon="right"></i>UP NEXT</h3>
         <div id="upNext"></div>
       </section>
 
       <section class="panel">
-        <h3>&#9654; CALENDARS</h3>
+        <h3><i data-icon="right"></i>CALENDARS</h3>
         <div id="calList"></div>
         <div class="pbtns">
-          <button id="connectBtn" class="btn primary wide">+ CONNECT GOOGLE</button>
-          <button id="refreshBtn" class="btn" title="sync now">&#8635; SYNC</button>
-          <button id="settingsBtn" class="btn" title="settings">&#9881;</button>
+          <button id="connectBtn" class="btn primary wide">CONNECT GOOGLE</button>
+          <button id="refreshBtn" class="btn" title="sync now"><i data-icon="sync"></i>SYNC</button>
+          <button id="settingsBtn" class="btn" title="settings" aria-label="settings"><i data-icon="gear"></i></button>
         </div>
       </section>
-      <p class="keys">KEYS: M W D A · T TODAY · N NEW · &#9664; &#9654; · / SEARCH</p>
+      <p class="keys">KEYS: M W D A · T TODAY · N NEW · ARROWS MOVE · / SEARCH</p>
     </aside>
 
     <main id="main"></main>
 
     <aside id="tasks">
-      <div class="thead"><h3>&#9635; TASKS</h3><button id="tasksClose" class="btn icon" aria-label="close tasks">&#10005;</button></div>
+      <div class="thead"><h3><i data-icon="tasks"></i>TASKS</h3><button id="tasksClose" class="btn icon" aria-label="close tasks"><i data-icon="close"></i></button></div>
       <form id="taskAdd" class="tadd">
         <input id="taskTitle" placeholder="+ ADD A TASK" autocomplete="off" aria-label="new task">
         <div class="trow2">

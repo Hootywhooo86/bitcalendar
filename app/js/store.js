@@ -8,11 +8,12 @@ import * as L from './local.js';
 import * as N from './native.js';
 import { syncAccount } from './gsync.js';
 import { expand, lastStart, wall } from './recur.js';
+import { moveSeries, shiftDays, shiftRule, splitRule } from './rules.js';
 
 const read = (s, k, fallback) => { try { return JSON.parse(s.getItem(k)) ?? fallback; } catch { return fallback; } };
 const write = (s, k, v) => { try { s.setItem(k, JSON.stringify(v)); } catch {} };
 
-const DEFAULTS = { weekStart: 0, h24: false, showTasks: true, notify: false, push: false, duration: 60, clientId: '' };
+const DEFAULTS = { weekStart: 0, h24: false, showTasks: true, notify: false, push: false, scanlines: true, duration: 60, clientId: '' };
 const LOCAL_ACC = { key: 'local', kind: 'local', name: 'ON THIS DEVICE', email: '' };
 const LOCAL_CAL = { key: 'local|local', account: 'local', id: 'local', name: 'ON THIS DEVICE', color: '#ff9f1c', writable: true, defaultReminder: 10 };
 const LOCAL_LIST = { key: 'local|quests', account: 'local', id: 'quests', title: 'MY QUESTS' };
@@ -24,6 +25,10 @@ const pad = n => String(n).padStart(2, '0');
 const listeners = new Set();
 const cache = new Map();   // `${source}|${YYYY-MM}` → events
 const pending = new Map();
+const stale = new Set();   // months to fetch again; what's cached keeps showing until the answer is in
+let era = 0;               // goes up with every change, so an answer from before it isn't kept
+const outdate = () => { era++; pending.clear(); for (const k of cache.keys()) stale.add(k); };
+const forget = () => { era++; pending.clear(); stale.clear(); cache.clear(); };
 const OFFLINE = 'bitcal.offline.v1'; // last rows seen per month, for opening without a connection
 
 const utcMidnight = d => new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())).toISOString();
@@ -126,7 +131,7 @@ export const store = {
     this.calendars = [LOCAL_CAL];
     this.taskLists = [LOCAL_LIST];
     this.tasks = L.listTasks().map(t => this.wrapTask(t, LOCAL_LIST));
-    cache.clear();
+    forget();
     this.emit();
   },
 
@@ -141,11 +146,12 @@ export const store = {
 
   async loadAccount(user) {
     this.user = user;
-    this.accounts = [{ key: 'cloud', kind: 'cloud', name: '128BIT ACCOUNT', email: user.email }];
-    cache.clear();
+    this.accounts = [{ key: 'cloud', kind: 'cloud', name: '128BIT ACCOUNT', email: user.email || '' }];
+    forget();
     await this.loadCalendars();
-    await this.ensureDefaults();
-    await this.moveDeviceData();
+    // A hiccup here mustn't stop the calendar from opening; the next start tries again.
+    try { await this.ensureDefaults(); await this.moveDeviceData(); }
+    catch (e) { this.notice(`Couldn't finish setting up your account: ${e.message}`); }
     await this.loadTasks();
     this.unsubscribe?.();
     this.unsubscribe = C.subscribe(user.id, table => this.remoteChange(table));
@@ -161,7 +167,7 @@ export const store = {
     this.changeTimer = setTimeout(async () => {
       const t = this.changed; this.changed = null;
       if (t.has('bitcal_calendars')) await this.loadCalendars();
-      if (t.has('bitcal_events')) cache.clear();
+      if (t.has('bitcal_events')) outdate();
       if (t.has('bitcal_tasks')) await this.loadTasks();
       this.emit();
     }, 700);
@@ -174,6 +180,7 @@ export const store = {
   async signOut() {
     await this.disablePush().catch(() => {});
     await C.signOut();
+    for (const k of [OFFLINE, 'bitcal.offline.cals', 'bitcal.offline.tasks']) localStorage.removeItem(k); // it's the account's, not this device's
     this.useDevice();
   },
 
@@ -186,7 +193,7 @@ export const store = {
       this.dbMissing = false;
     } catch (e) {
       rows = read(localStorage, 'bitcal.offline.cals', []);
-      // Reached the server, but Bitcalendar's tables aren't there: supabase/bitcalendar.sql hasn't been run.
+      // Reached the server, but CalenderPix's tables aren't there: supabase/bitcalendar.sql hasn't been run.
       if (C.isMissingDb(e)) { this.dbMissing = true; this.offline = false; }
       else this.offline = true;
     }
@@ -221,8 +228,12 @@ export const store = {
         rrule: e.rrule, exdates: e.exdates || [], location: e.location || '', notes: e.description || '',
         color_id: e.colorId, reminder: e.reminder ?? null, until_at: this.untilOf(start, end, e.allDay, tz, e.rrule),
       });
+      L.removeSeries(e.id); // one at a time, so stopping halfway never copies anything twice
     }
-    for (const t of tasks) await C.insertTask({ list_id: list.id, title: t.title, notes: t.notes || '', due: t.due, done: !!t.completed });
+    for (const t of tasks) {
+      await C.insertTask({ list_id: list.id, title: t.title, notes: t.notes || '', due: t.due, done: !!t.completed });
+      L.deleteTask(t.id);
+    }
     L.wipe();
     this.notice(`MOVED ${events.length} EVENTS + ${tasks.length} TASKS FROM THIS DEVICE INTO YOUR 128BIT ACCOUNT`);
   },
@@ -244,7 +255,7 @@ export const store = {
   // Sign in to Google (a popup; call from a click), then copy everything in.
   async connectGoogle(hint) {
     if (!this.cloud) throw new Error('Sign in to your 128bit account first, so there is somewhere to put it');
-    if (this.dbMissing) throw new Error('Bitcalendar\'s database isn\'t set up yet, so there is nowhere to put Google\'s events. Tap HOW TO FIX on the banner.');
+    if (this.dbMissing) throw new Error('CalenderPix\'s database isn\'t set up yet, so there is nowhere to put Google\'s events. Tap HOW TO FIX on the banner.');
     if (C.usesClerk) return this.connectGoogleClerk();
     const clientId = this.clientId();
     if (!clientId && !N.googleRefreshes) throw new Error('Add a Google client ID first');
@@ -307,7 +318,7 @@ export const store = {
       acc.lastSync = Date.now();
       await this.loadCalendars();
       await this.loadTasks();
-      cache.clear();
+      outdate();
     } catch (e) {
       if (e instanceof G.AuthError) this.expireGoogle(acc);
       else { acc.status = 'SYNC FAILED'; this.notice(`${acc.email}: ${e.message}`); }
@@ -339,7 +350,7 @@ export const store = {
       acc.lastSync = Date.now();
       await this.loadCalendars();
       await this.loadTasks();
-      cache.clear();
+      outdate();
     } catch (e) {
       acc.status = 'SYNC FAILED';
       this.notice(`Google: ${e.message}`);
@@ -368,7 +379,7 @@ export const store = {
       for (const c of [...this.calendars, ...this.taskLists].filter(c => c.ext?.email === email)) await C.deleteCalendar(c.id);
       await this.loadCalendars();
       await this.loadTasks();
-      cache.clear();
+      outdate();
     }
     this.emit();
   },
@@ -379,7 +390,7 @@ export const store = {
       await this.loadTasks();
       await this.syncAllGoogle();
     } else this.tasks = L.listTasks().map(t => this.wrapTask(t, LOCAL_LIST));
-    cache.clear();
+    outdate();
     this.lastRefresh = Date.now();
     this.emit();
   },
@@ -398,7 +409,7 @@ export const store = {
     await C.deleteCalendar(c.id);
     await this.loadCalendars();
     if (this.taskLists.length) await this.loadTasks();
-    cache.clear();
+    outdate();
     this.emit();
   },
 
@@ -412,8 +423,11 @@ export const store = {
     const jobs = [];
     for (const m of D.monthsIn(min, max)) {
       const k = `${src}|${D.monthKey(m)}`;
-      if (cache.has(k)) continue;
-      if (!pending.has(k)) pending.set(k, this.fetchMonth(src, m, k).finally(() => pending.delete(k)));
+      if (cache.has(k) && !stale.has(k)) continue;
+      if (!pending.has(k)) {
+        const job = this.fetchMonth(src, m, k, era).finally(() => { if (pending.get(k) === job) pending.delete(k); });
+        pending.set(k, job);
+      }
       jobs.push(pending.get(k));
     }
     if (!jobs.length) return false;
@@ -421,12 +435,14 @@ export const store = {
     return true;
   },
 
-  async fetchMonth(src, m, k) {
+  async fetchMonth(src, m, k, asked) {
+    const keep = evs => { if (asked === era) { cache.set(k, evs); stale.delete(k); } };
     const min = m, max = D.addMonths(m, 1);
-    if (src === 'local') { cache.set(k, L.listEvents(LOCAL_CAL, min, max)); return; }
+    if (src === 'local') { keep(L.listEvents(LOCAL_CAL, min, max)); return; }
     let rows;
     try {
       rows = await C.eventsInRange(min, max);
+      if (asked !== era) return;
       // Read after the await: months load in parallel and each adds itself.
       const saved = read(localStorage, OFFLINE, {});
       saved[k] = rows;
@@ -435,12 +451,12 @@ export const store = {
       write(localStorage, OFFLINE, saved);
       if (this.offline) { this.offline = false; this.emit(); }
     } catch (e) {
-      if (C.isMissingDb(e)) { this.dbMissing = true; cache.set(k, []); return; }
+      if (C.isMissingDb(e)) { this.dbMissing = true; keep([]); return; }
       rows = read(localStorage, OFFLINE, {})[k];
       if (!rows) { this.notice(`couldn't load ${D.MONTHS[m.getMonth()]}: ${e.message}`); return; }
       if (!this.offline) { this.offline = true; this.notice('OFFLINE · SHOWING WHAT WAS SAVED ON THIS DEVICE'); }
     }
-    if (this.user?.id && src === 'cloud') cache.set(k, rows.flatMap(r => this.occurrences(r, min, max)));
+    if (this.user?.id && src === 'cloud') keep(rows.flatMap(r => this.occurrences(r, min, max)));
   },
 
   // One stored row → the occurrences of it inside [min, max).
@@ -524,48 +540,53 @@ export const store = {
       // This day only: cross it off the series and give it its own event.
       const master = await C.getEvent(orig.rowId);
       await C.updateEvent(orig.rowId, { exdates: [...new Set([...(master.exdates || []), orig.day])], edited: true });
-      await C.insertEvent(this.rowOf({ ...draft, rrule: null }, null));
+      await C.insertEvent({ reminder: master.reminder, ...this.rowOf({ ...draft, rrule: null }, null) });
     } else if (orig.seriesId) {
-      // The whole series moves by however far this occurrence moved.
       const master = await C.getEvent(orig.rowId);
-      const mStart = master.all_day ? D.parseYmd(master.starts_at) : new Date(master.starts_at);
-      let start, end;
-      if (draft.allDay) {
-        start = D.addDays(D.startOfDay(mStart), D.daysBetween(orig.start, draft.start));
-        end = D.addDays(start, D.daysBetween(draft.start, draft.end));
+      const first = master.all_day ? D.parseYmd(master.starts_at) : new Date(master.starts_at);
+      const cut = scope === 'following' ? splitRule(this.forRule(master), orig.start, orig.day) : {};
+      if (cut.before) {
+        // From this day on it's a new series; the old one ends the day before.
+        const rrule = draft.rrule !== undefined ? draft.rrule : shiftRule(cut.after, orig.start, draft.start);
+        const later = (master.exdates || []).filter(d => d >= orig.day);
+        await C.insertEvent({ reminder: master.reminder, ...this.rowOf({ ...draft, rrule }, rrule), exdates: shiftDays(later, orig.start, draft.start) });
+        await C.updateEvent(orig.rowId, { ...this.endAt(master, cut.before), edited: true });
       } else {
-        start = new Date(+mStart + (draft.start - orig.start));
-        end = new Date(+start + (draft.end - draft.start));
+        // The whole series moves by however far this occurrence moved.
+        const { start, end } = moveSeries(first, orig, draft);
+        const rrule = draft.rrule !== undefined ? draft.rrule : shiftRule(master.rrule, first, start);
+        await C.updateEvent(orig.rowId, { ...this.rowOf({ ...draft, start, end, rrule }, rrule), exdates: shiftDays(master.exdates, first, start), edited: true });
       }
-      const rule = draft.rrule !== undefined ? draft.rrule : master.rrule;
-      await C.updateEvent(orig.rowId, { ...this.rowOf({ ...draft, start, end }, rule), edited: true });
     } else {
       const rule = draft.rrule !== undefined ? draft.rrule : orig.rrule;
       await C.updateEvent(orig.rowId, { ...this.rowOf(draft, rule), edited: true });
     }
-    cache.clear();
+    outdate();
     this.emit();
   },
 
+  forRule(row) { return { start: new Date(row.starts_at), end: new Date(row.ends_at), allDay: row.all_day, tz: row.tz, rrule: row.rrule, exdates: row.exdates }; },
+  endAt(row, rrule) { return { rrule, until_at: lastStart({ ...this.forRule(row), rrule })?.toISOString() ?? null }; },
+
   saveLocal(draft, orig, scope) {
     if (!orig) L.insertEvent(draft);
-    else if (orig.seriesId && scope === 'all') {
-      const m = L.getSeries(orig.seriesId);
-      const mStart = new Date(m.start);
-      let start, end;
-      if (draft.allDay) {
-        start = D.addDays(D.startOfDay(mStart), D.daysBetween(orig.start, draft.start));
-        end = D.addDays(start, D.daysBetween(draft.start, draft.end));
-      } else {
-        start = new Date(+mStart + (draft.start - orig.start));
-        end = new Date(+start + (draft.end - draft.start));
-      }
-      L.updateSeries(orig.seriesId, { ...draft, start, end });
-    } else if (orig.seriesId) {
+    else if (orig.seriesId && scope === 'one') {
       L.skipOccurrence(orig.seriesId, orig.start);
-      L.insertEvent({ ...draft, rrule: null });
+      L.insertEvent({ reminder: orig.reminder, ...draft, rrule: null });
+    } else if (orig.seriesId) {
+      const m = L.getSeries(orig.seriesId), first = new Date(m.start);
+      const cut = scope === 'following' ? splitRule(L.forRule(m), orig.start, orig.day) : {};
+      if (cut.before) {
+        const rrule = draft.rrule !== undefined ? draft.rrule : shiftRule(cut.after, orig.start, draft.start);
+        L.insertEvent({ reminder: m.reminder, ...draft, rrule, exdates: shiftDays((m.exdates || []).filter(d => d >= orig.day), orig.start, draft.start) });
+        L.setRule(m.id, cut.before);
+      } else {
+        const { start, end } = moveSeries(first, orig, draft);
+        const rrule = draft.rrule !== undefined ? draft.rrule : shiftRule(m.rrule, first, start);
+        L.updateSeries(m.id, { ...draft, start, end, rrule, exdates: shiftDays(m.exdates, first, start) });
+      }
     } else L.updateSeries(orig.id, draft);
-    cache.clear();
+    outdate();
     this.emit();
   },
 
@@ -577,15 +598,21 @@ export const store = {
   },
 
   async deleteEvent(ev, scope = 'all') {
-    const one = ev.seriesId && scope === 'one';
+    if (!ev.seriesId) scope = 'all';
     if (!this.cloud) {
-      if (one) L.skipOccurrence(ev.seriesId, ev.start);
+      const m = scope === 'following' && L.getSeries(ev.seriesId);
+      const { before } = m ? splitRule(L.forRule(m), ev.start, ev.day) : {};
+      if (scope === 'one') L.skipOccurrence(ev.seriesId, ev.start);
+      else if (before) L.setRule(m.id, before);
       else L.removeSeries(ev.seriesId || ev.id);
-    } else if (one) {
-      const master = await C.getEvent(ev.rowId);
-      await C.updateEvent(ev.rowId, { exdates: [...new Set([...(master.exdates || []), ev.day])], edited: true });
-    } else await C.deleteEvent(ev.rowId, !!ev.extId);
-    cache.clear();
+    } else {
+      const master = scope !== 'all' && await C.getEvent(ev.rowId);
+      const { before } = scope === 'following' ? splitRule(this.forRule(master), ev.start, ev.day) : {};
+      if (scope === 'one') await C.updateEvent(ev.rowId, { exdates: [...new Set([...(master.exdates || []), ev.day])], edited: true });
+      else if (before) await C.updateEvent(ev.rowId, { ...this.endAt(master, before), edited: true });
+      else await C.deleteEvent(ev.rowId, !!ev.extId);
+    }
+    outdate();
     this.emit();
   },
 
@@ -596,7 +623,7 @@ export const store = {
       const attendees = attendeesFor(ev.attendees);
       await C.googleServer('rsvp', { calendar: ev.ext.cal, event: ev.extId, attendees });
       await C.updateEvent(ev.rowId, { attendees });
-      cache.clear();
+      outdate();
       this.emit();
       return;
     }
@@ -607,7 +634,7 @@ export const store = {
     try { await G.patchEvent(acc, ev.ext.cal, ev.extId, { attendees }); }
     catch (e) { if (e instanceof G.AuthError) { this.expireGoogle(acc); this.emit(); } throw e; }
     await C.updateEvent(ev.rowId, { attendees });
-    cache.clear();
+    outdate();
     this.emit();
   },
 
@@ -661,13 +688,13 @@ export const store = {
     this.emit();
   },
 
-  wipeLocal() { L.wipe(); cache.clear(); if (!this.cloud) this.tasks = []; this.emit(); },
+  wipeLocal() { L.wipe(); forget(); if (!this.cloud) this.tasks = []; this.emit(); },
 
   // ---- push reminders ----
 
   async enablePush() {
     if (!this.cloud) throw new Error('Sign in to your 128bit account first');
-    if (!('serviceWorker' in navigator) || !('PushManager' in window)) throw new Error('This browser can\'t do push reminders. On iPhone, add Bitcalendar to your home screen first.');
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) throw new Error('This browser can\'t do push reminders. On iPhone, add CalenderPix to your home screen first.');
     if (await Notification.requestPermission() !== 'granted') throw new Error('Notifications are blocked for this site');
     const key = await C.vapidPublic();
     if (!key) throw new Error('The reminder server isn\'t running yet (see README → Push reminders)');

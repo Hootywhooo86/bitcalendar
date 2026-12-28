@@ -1,14 +1,14 @@
 // Google sign-in for the desktop app: the person signs in in their own browser (Google doesn't allow
 // it inside apps), Google sends them back to a one-time page on 127.0.0.1, and we keep the refresh
 // token, encrypted with Windows' own protection (safeStorage). After that, fresh access tokens come
-// without asking again, so Google keeps syncing while Bitcalendar sits in the tray.
+// without asking again, so Google keeps syncing while CalenderPix sits in the tray.
 const crypto = require('node:crypto');
 const http = require('node:http');
 
 const SCOPES = 'openid email profile https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/tasks';
 const b64u = buf => buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
-const DONE_PAGE = (ok, msg) => `<!doctype html><meta charset="utf-8"><title>Bitcalendar</title>
+const DONE_PAGE = (ok, msg) => `<!doctype html><meta charset="utf-8"><title>CalenderPix</title>
 <body style="background:#0d0d1a;color:#f5f5f5;font:16px monospace;display:grid;place-items:center;height:100vh;margin:0">
 <div style="text-align:center;border:6px solid #3d3d5c;border-radius:18px;padding:32px 40px;background:#1a1a2e">
 <h1 style="color:${ok ? '#b388ff' : '#ff5c7a'};font-size:22px">${ok ? 'YOU\'RE IN' : 'THAT DIDN\'T WORK'}</h1>
@@ -55,7 +55,7 @@ function createGoogle({ config: built, openBrowser, fetch, store }) {
           if (u.pathname !== '/') { res.writeHead(404).end(); return; }
           const ok = u.searchParams.get('state') === state && u.searchParams.get('code');
           res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-          res.end(DONE_PAGE(!!ok, ok ? 'Go back to Bitcalendar. You can close this tab.' : (u.searchParams.get('error') || 'Close this tab and try again.')));
+          res.end(DONE_PAGE(!!ok, ok ? 'Go back to CalenderPix. You can close this tab.' : (u.searchParams.get('error') || 'Close this tab and try again.')));
           clearTimeout(timeout);
           ok ? resolve(u.searchParams.get('code')) : reject(new Error(u.searchParams.get('error') === 'access_denied' ? 'Google sign-in was cancelled' : 'Google sign-in failed'));
         });

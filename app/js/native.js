@@ -81,6 +81,13 @@ export async function onResume(fn) {
   (await cap()).App.addListener('resume', fn);
 }
 
+// Android's back button. fn() closes whatever is open and says whether it did; if not, the app steps aside.
+export async function onBack(fn) {
+  if (platform !== 'android') return;
+  const { App } = await cap();
+  App.addListener('backButton', () => { if (!fn()) App.minimizeApp(); });
+}
+
 // fn('new' | 'sync') from the desktop tray menu.
 export function onCommand(fn) { if (platform === 'desktop') desk.onCommand(fn); }
 

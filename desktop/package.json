@@ -1,7 +1,7 @@
 {
   "name": "bitcalendar-desktop",
-  "version": "1.2.1",
-  "description": "Bitcalendar for Windows: the 128bit pixel calendar, in your tray.",
+  "version": "1.3.0",
+  "description": "CalenderPix for Windows: the 128bit pixel calendar, in your tray.",
   "author": "Hootywhooo86",
   "license": "UNLICENSED",
   "private": true,
@@ -16,7 +16,7 @@
   },
   "build": {
     "appId": "app.bit128.bitcalendar",
-    "productName": "Bitcalendar",
+    "productName": "CalenderPix",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -45,7 +45,7 @@
     ],
     "protocols": [
       {
-        "name": "Bitcalendar",
+        "name": "CalenderPix",
         "schemes": [
           "app.bit128.bitcalendar"
         ]
@@ -62,7 +62,8 @@
           ]
         }
       ],
-      "legalTrademarks": "128bit"
+      "legalTrademarks": "128bit",
+      "executableName": "Bitcalendar"
     },
     "nsis": {
       "oneClick": false,
@@ -70,8 +71,8 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Bitcalendar",
-      "artifactName": "Bitcalendar-Setup-${version}.exe"
+      "shortcutName": "CalenderPix",
+      "artifactName": "CalenderPix-Setup-${version}.exe"
     },
     "publish": null
   },

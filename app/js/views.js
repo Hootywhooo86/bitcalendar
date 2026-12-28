@@ -1,10 +1,21 @@
 // Main calendar views, rendered as HTML strings. app.js wires up clicks and drag-and-drop.
 import * as D from './dates.js';
+import { icon } from './icons.js';
 import { store } from './store.js';
 
 export const HOUR = 48; // px per hour in week/day view
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// Text that reads on a calendar's colour: dark on light ones, light on dark ones.
+const inkOn = c => {
+  const m = /^#(..)(..)(..)$/.exec(c || '');
+  if (!m) return '#0d0d1a';
+  const [red, g, b] = m.slice(1).map(h => (parseInt(h, 16) / 255) ** 2.2);
+  return .2126 * red + .7152 * g + .0722 * b > .19 ? '#0d0d1a' : '#ffffff';
+};
+export const paint = c => `--c:${esc(c)};--ink:${inkOn(c)}`;
+const tick = t => icon(t.completed ? 'done' : 'box');
 
 // The dates a view covers. Week view on a phone shows three days from the cursor.
 export function rangeFor(mode, cursor, narrow, agendaDays = 30) {
@@ -45,33 +56,56 @@ export const eventChip = (e, day) => {
   const h24 = store.settings.h24;
   const continues = !e.allDay && day && !D.sameDay(e.start, day);
   const time = e.allDay ? '' : `<b>${continues ? '…' : D.fmtTime(e.start, h24)}</b>`;
-  return `<div class="chip${e.allDay ? ' ad' : ''}" data-uid="${esc(e.uid)}" draggable="${e.editable}" style="--c:${esc(e.color)}" title="${esc(e.title)}">${time}${esc(e.title)}</div>`;
+  return `<div class="chip${e.allDay ? ' ad' : ''}" data-uid="${esc(e.uid)}" role="button" tabindex="0" draggable="${e.editable}" style="${paint(e.color)}" title="${esc(e.title)}">${time}${esc(e.title)}</div>`;
 };
 export const taskChip = t =>
-  `<div class="chip task${t.completed ? ' done' : ''}" data-task="${esc(t.uid)}" draggable="true" title="${esc(t.title)}"><i>${t.completed ? '&#9635;' : '&#9633;'}</i>${esc(t.title)}</div>`;
+  `<div class="chip task${t.completed ? ' done' : ''}" data-task="${esc(t.uid)}" role="button" tabindex="0" draggable="true" title="${esc(t.title)}">${tick(t)}${esc(t.title)}</div>`;
 
-export function monthView(cursor, narrow) {
+// One day's events and tasks as a list: the box under the widget, and under the month on phones.
+export function dayList(day) {
+  const { events, tasks } = dayItems(store.eventsBetween(day, D.addDays(day, 1)), store.tasksBetween(day, D.addDays(day, 1)), day);
+  const row = (attr, cls, mark, title, when) => `<button class="dl ${cls}" ${attr}>${mark}<span>${when ? `<b>${when}</b> ` : ''}${esc(title)}</span></button>`;
+  return events.map(e => row(`data-uid="${esc(e.uid)}" style="${paint(e.color)}"`, '', '<i class="pip"></i>', e.title, e.allDay ? '' : D.sameDay(e.start, day) ? D.fmtTime(e.start, store.settings.h24) : '…')).join('')
+    + tasks.map(t => row(`data-task="${esc(t.uid)}"`, t.completed ? 'done' : 'todo', tick(t), t.title)).join('')
+    || '<p class="none">no quests scheduled...</p>';
+}
+export const dayName = d => D.sameDay(d, new Date()) ? 'TODAY' : `${D.MONTHS[d.getMonth()]} ${d.getDate()}`;
+
+// fit: how many lines a day has room for. selected: phones show that day's list under the grid.
+export function monthView(cursor, narrow, fit, selected) {
   const { min, max } = rangeFor('month', cursor);
   const events = store.eventsBetween(min, max), tasks = store.tasksBetween(min, max);
   const ws = store.settings.weekStart;
-  const dow = Array.from({ length: 7 }, (_, i) => `<span>${D.DOW3[(i + ws) % 7]}</span>`).join('');
+  const dow = Array.from({ length: 7 }, (_, i) => `<span>${(narrow ? D.DOW1 : D.DOW3)[(i + ws) % 7]}</span>`).join('');
   const today = new Date();
-  const fit = narrow ? 2 : 3;
+  const weeks = weeksIn(cursor);
   let cells = '';
-  for (let i = 0; i < 42; i++) {
-    const day = D.addDays(min, i);
+  for (let i = 0; i < weeks * 7; i++) {
+    const day = D.addDays(min, i), k = D.ymd(day);
     const { events: evs, tasks: ts } = dayItems(events, tasks, day);
+    const cls = [narrow ? 'day' : 'mcell', day.getMonth() !== cursor.getMonth() && 'other', D.sameDay(day, today) && 'today', narrow && D.sameDay(day, selected) && 'sel'].filter(Boolean).join(' ');
+    if (narrow) {
+      const pips = [...evs.map(e => e.color), ...ts.filter(t => !t.completed).map(() => '#b388ff')].slice(0, 3);
+      cells += `<button class="${cls}" data-mini="${k}" aria-label="${D.fmtDay(day)}, ${evs.length + ts.length} items">${day.getDate()}<span class="pips">${pips.map(c => `<i style="--c:${esc(c)}"></i>`).join('')}</span></button>`;
+      continue;
+    }
     const all = [...evs.map(e => eventChip(e, day)), ...ts.map(taskChip)];
     const shown = all.length > fit ? all.slice(0, fit - 1) : all;
-    const cls = ['mcell', day.getMonth() !== cursor.getMonth() && 'other', D.sameDay(day, today) && 'today'].filter(Boolean).join(' ');
-    cells += `<div class="${cls}" data-date="${D.ymd(day)}">
-      <button class="mnum" data-goto="${D.ymd(day)}">${day.getDate()}</button>
+    cells += `<div class="${cls}" data-date="${k}">
+      <button class="mnum" data-goto="${k}" aria-label="${D.fmtDay(day)}">${day.getDate()}</button>
       ${shown.join('')}
-      ${all.length > shown.length ? `<button class="more" data-goto="${D.ymd(day)}">+${all.length - shown.length} MORE</button>` : ''}
+      ${all.length > shown.length ? `<button class="more" data-goto="${k}">+${all.length - shown.length} MORE</button>` : ''}
     </div>`;
   }
-  return `<div class="month"><div class="mdow">${dow}</div><div class="mgrid">${cells}</div></div>`;
+  if (!narrow) return `<div class="month" style="--weeks:${weeks}"><div class="mdow">${dow}</div><div class="mgrid">${cells}</div></div>`;
+  return `<div class="pmonth"><canvas class="scene" data-scene="${cursor.getMonth()}" data-px="3"></canvas>
+    <div class="mdow">${dow}</div><div class="days">${cells}</div>
+    <div class="events"><div class="ehead"><h3>${dayName(selected)}</h3><button class="btn tiny" data-goto="${D.ymd(selected)}">OPEN DAY</button></div>${dayList(selected)}</div></div>`;
 }
+export const weeksIn = month => {
+  const first = D.startOfWeek(D.startOfMonth(month), store.settings.weekStart);
+  return Math.ceil(D.daysBetween(first, D.addMonths(month, 1)) / 7);
+};
 
 // Side-by-side columns for overlapping timed events in one day.
 function layoutDay(events, day) {
@@ -110,8 +144,8 @@ export function weekView(cursor, mode, narrow) {
   const cols = days.map(d => {
     const blocks = layoutDay(dayItems(events, [], d).events, d).map(g => {
       const e = g.ev, height = (g.e - g.s) / 60 * HOUR - 2;
-      return `<div class="block${e.end < now ? ' past' : ''}" data-uid="${esc(e.uid)}" draggable="${e.editable}"
-        style="--c:${esc(e.color)};top:${g.s / 60 * HOUR}px;height:${height}px;left:calc(${g.col / g.n * 100}% + 1px);width:calc(${100 / g.n}% - 3px)">
+      return `<div class="block${e.end < now ? ' past' : ''}" data-uid="${esc(e.uid)}" role="button" tabindex="0" title="${esc(e.title)}" draggable="${e.editable}"
+        style="${paint(e.color)};--lines:${Math.max(1, Math.floor((height - (height > 30 ? 24 : 10)) / 12))};top:${g.s / 60 * HOUR}px;height:${height}px;left:calc(${g.col / g.n * 100}% + 1px);width:calc(${100 / g.n}% - 3px)">
         <b>${esc(e.title)}</b>${height > 30 ? `<span>${D.fmtTime(e.start, h24)}–${D.fmtTime(e.end, h24)}</span>` : ''}${height > 56 && e.location ? `<span>${esc(e.location)}</span>` : ''}
       </div>`;
     }).join('');
@@ -135,13 +169,13 @@ function listRows(events, tasks, from, days, emptyText, showToday = true) {
     if (!evs.length && !ts.length && !(showToday && D.sameDay(day, today))) continue;
     html += `<div class="aday${D.sameDay(day, today) ? ' today' : ''}"><button class="ahead" data-goto="${D.ymd(day)}">${D.sameDay(day, today) ? 'TODAY · ' : ''}${D.fmtDay(day)}</button>`;
     if (!evs.length && !ts.length) html += `<p class="none">no quests scheduled...</p>`;
-    html += evs.map(e => `<div class="arow" data-uid="${esc(e.uid)}" style="--c:${esc(e.color)}">
+    html += evs.map(e => `<div class="arow" role="button" tabindex="0" data-uid="${esc(e.uid)}" style="--c:${esc(e.color)}">
         <span class="atime">${e.allDay ? 'ALL DAY' : D.sameDay(e.start, day) ? D.fmtTime(e.start, h24) : '…'}</span>
         <span class="adot"></span>
         <span class="atitle">${esc(e.title)}${e.location ? `<small>${esc(e.location)}</small>` : ''}</span>
         <span class="acal">${esc(e.calName)}</span></div>`).join('');
-    html += ts.map(t => `<div class="arow task${t.completed ? ' done' : ''}" data-task="${esc(t.uid)}">
-        <span class="atime">TASK</span><button class="tick" data-toggle="${esc(t.uid)}" aria-label="complete">${t.completed ? '&#9635;' : '&#9633;'}</button>
+    html += ts.map(t => `<div class="arow task${t.completed ? ' done' : ''}" role="button" tabindex="0" data-task="${esc(t.uid)}">
+        <span class="atime">TASK</span><button class="tick" data-toggle="${esc(t.uid)}" aria-label="${t.completed ? 'mark not done' : 'mark done'}">${tick(t)}</button>
         <span class="atitle">${esc(t.title)}</span><span class="acal">${esc(store.taskList(t.listKey)?.title)}</span></div>`).join('');
     html += '</div>';
   }
@@ -164,6 +198,6 @@ export function searchView(q, results) {
   const undated = tasks.filter(t => !t.due);
   return `<div class="agenda"><h3 class="shead">${results.length + tasks.length} RESULTS FOR "${esc(q)}"</h3>
     ${results.length || tasks.some(t => t.due) ? listRows(results, tasks.filter(t => t.due), first, days, '', false) : ''}
-    ${undated.length ? `<div class="aday"><div class="ahead">NO DATE</div>${undated.map(t => `<div class="arow task" data-task="${esc(t.uid)}"><span class="atime">TASK</span><span class="atitle">${esc(t.title)}</span></div>`).join('')}</div>` : ''}
+    ${undated.length ? `<div class="aday"><div class="ahead">NO DATE</div>${undated.map(t => `<div class="arow task" role="button" tabindex="0" data-task="${esc(t.uid)}"><span class="atime">TASK</span><span></span><span class="atitle">${esc(t.title)}</span></div>`).join('')}</div>` : ''}
     ${!results.length && !tasks.length ? '<p class="none pad">nothing found...</p>' : ''}</div>`;
 }

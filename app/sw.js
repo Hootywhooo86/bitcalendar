@@ -1,9 +1,9 @@
-// Bitcalendar service worker: opens offline (app shell cached), shows push reminders,
+// CalenderPix service worker: opens offline (app shell cached), shows push reminders,
 // and opens the event when one is tapped.
-const CACHE = 'bitcal-v6';
+const CACHE = 'bitcal-v7';
 const SHELL = [
   './', 'index.html', 'style.css', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png',
-  'js/app.js', 'js/store.js', 'js/views.js', 'js/modals.js', 'js/dates.js', 'js/recur.js',
+  'js/app.js', 'js/store.js', 'js/views.js', 'js/modals.js', 'js/dates.js', 'js/recur.js', 'js/rules.js', 'js/icons.js', 'js/scene.js',
   'js/local.js', 'js/cloud.js', 'js/google.js', 'js/gsync.js', 'js/native.js',
   'vendor/supabase.js', 'fonts/PressStart2P.ttf',
 ];
@@ -38,8 +38,8 @@ self.addEventListener('fetch', e => {
 
 self.addEventListener('push', e => {
   let d = {};
-  try { d = e.data.json(); } catch { d = { title: e.data?.text() || 'Bitcalendar' }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'Bitcalendar', {
+  try { d = e.data.json(); } catch { d = { title: e.data?.text() || 'CalenderPix' }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'CalenderPix', {
     body: d.body || '', tag: d.tag, renotify: true, icon: 'icon-192.png', badge: 'icon-192.png',
     data: { day: d.day, event: d.event },
   }));

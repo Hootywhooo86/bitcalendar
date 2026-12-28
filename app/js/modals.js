@@ -2,6 +2,7 @@
 import * as D from './dates.js';
 import * as G from './google.js';
 import * as N from './native.js';
+import { icon } from './icons.js';
 import { store } from './store.js';
 import { esc } from './views.js';
 
@@ -24,7 +25,8 @@ export function openModal(html, cls = '') {
   const wrap = document.createElement('div');
   wrap.className = 'overlay';
   wrap.innerHTML = `<div class="modal ${cls}" role="dialog" aria-modal="true">${html}</div>`;
-  wrap.addEventListener('mousedown', e => { if (e.target === wrap) closeModal(wrap); });
+  wrap.addEventListener('mousedown', e => { if (e.target === wrap) dismiss(wrap); });
+  wrap.addEventListener('input', () => { wrap.changed = true; });
   $('#modalRoot').appendChild(wrap);
   setTimeout(() => $('input:not([type=checkbox]):not([type=radio]), select, button', wrap)?.focus(), 0);
   return wrap;
@@ -32,14 +34,25 @@ export function openModal(html, cls = '') {
 export function closeModal(wrap) {
   (wrap || $('#modalRoot').lastElementChild)?.remove();
 }
+// Closing without a button (a tap outside, Escape, Android's back): never loses typing without asking.
+export async function dismiss(wrap = $('#modalRoot').lastElementChild) {
+  if (!wrap || wrap.asking) return;
+  if (wrap.changed && $('form', wrap)) {
+    wrap.asking = true;
+    const ok = await choose('THROW AWAY CHANGES?', 'What you typed here isn\'t saved yet.', [{ label: 'THROW AWAY', value: 1, danger: true }], 'KEEP EDITING');
+    wrap.asking = false;
+    if (!ok) return;
+  }
+  closeModal(wrap);
+}
 export const modalOpen = () => !!$('#modalRoot').lastElementChild;
 
 // Small "pick one" dialog. Resolves with the chosen value, or null.
-export function choose(title, text, options) {
+export function choose(title, text, options, cancel = 'CANCEL') {
   return new Promise(resolve => {
     const m = openModal(`<h2>${esc(title)}</h2>${text ? `<p class="mtext">${esc(text)}</p>` : ''}
       <div class="mbtns">${options.map((o, i) => `<button class="btn${o.primary ? ' primary' : ''}${o.danger ? ' danger' : ''}" data-i="${i}">${esc(o.label)}</button>`).join('')}
-      <button class="btn" data-i="-1">CANCEL</button></div>`, 'small');
+      <button class="btn" data-i="-1">${esc(cancel)}</button></div>`, 'small');
     const obs = new MutationObserver(() => { if (!m.isConnected) { obs.disconnect(); resolve(null); } });
     obs.observe($('#modalRoot'), { childList: true });
     m.addEventListener('click', e => {
@@ -54,13 +67,16 @@ export function choose(title, text, options) {
 
 export const askScope = verb => choose(`${verb} REPEATING EVENT`, '', [
   { label: 'THIS EVENT', value: 'one' },
-  { label: 'ALL EVENTS', value: 'all', primary: true },
+  { label: 'THIS + LATER ONES', value: 'following' },
+  { label: 'ALL OF THEM', value: 'all', primary: true },
 ]);
 
 const textOf = html => new DOMParser().parseFromString(html.replace(/<br\s*\/?>/gi, '\n'), 'text/html').body.textContent;
 const linkify = s => esc(s).replace(/https?:\/\/[^\s<]+/g, u => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
 const REMINDERS = [[0, 'AT START'], [5, '5 MIN'], [10, '10 MIN'], [15, '15 MIN'], [30, '30 MIN'], [60, '1 HOUR'], [120, '2 HOURS'], [1440, '1 DAY']];
 const RSVP = { accepted: 'GOING', tentative: 'MAYBE', declined: 'NOT GOING', needsAction: 'NO REPLY' };
+
+const repeatText = ev => ({ custom: 'REPEATS' }[simpleRule(ev.rrule, ev.start)] || REPEATS.find(([v]) => v === simpleRule(ev.rrule, ev.start))[1]);
 
 // ---- event details ----
 
@@ -69,9 +85,10 @@ export function openEvent(ev, onEdit) {
   const desc = ev.description ? textOf(ev.description).trim() : '';
   const m = openModal(`
     <div class="dhead" style="--c:${esc(ev.color)}"><h2>${esc(ev.title)}</h2></div>
-    <p class="drow">&#9719; ${D.fmtRange(ev, store.settings.h24)}${ev.seriesId ? '<br>&#8635; REPEATS' : ''}</p>
-    ${ev.location ? `<p class="drow">&#9873; <a href="https://maps.google.com/?q=${encodeURIComponent(ev.location)}" target="_blank" rel="noopener">${esc(ev.location)}</a></p>` : ''}
-    ${ev.meet ? `<p class="drow">&#9654; <a href="${esc(ev.meet)}" target="_blank" rel="noopener">JOIN VIDEO CALL</a></p>` : ''}
+    <p class="drow">${icon('clock')}${D.fmtRange(ev, store.settings.h24)}</p>
+    ${ev.seriesId ? `<p class="drow">${icon('repeat')}${esc(repeatText(ev))}</p>` : ''}
+    ${ev.location ? `<p class="drow">${icon('pin')}<a href="https://maps.google.com/?q=${encodeURIComponent(ev.location)}" target="_blank" rel="noopener">${esc(ev.location)}</a></p>` : ''}
+    ${ev.meet ? `<p class="drow">${icon('video')}<a href="${esc(ev.meet)}" target="_blank" rel="noopener">JOIN VIDEO CALL</a></p>` : ''}
     ${desc ? `<div class="ddesc">${linkify(desc)}</div>` : ''}
     ${ev.attendees?.length ? `<div class="dguests"><h3>GUESTS (${ev.attendees.length})</h3>${ev.attendees.map(a =>
       `<p><span class="rs ${esc(a.responseStatus)}"></span>${esc(a.displayName || a.email)}${a.organizer ? ' · HOST' : ''}</p>`).join('')}</div>` : ''}
@@ -258,7 +275,7 @@ export function openTaskEditor(task, preset = {}) {
   m.addEventListener('click', async e => {
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (act === 'cancel') closeModal(m);
-    if (act === 'delete' && await run(() => store.deleteTask(task), 'TASK DELETED')) closeModal(m);
+    if (act === 'delete' && await choose('DELETE TASK?', task.title, [{ label: 'DELETE', value: 1, danger: true }]) && await run(() => store.deleteTask(task), 'TASK DELETED')) closeModal(m);
   });
   f.addEventListener('submit', async e => {
     e.preventDefault();
@@ -291,7 +308,7 @@ export function connect(hint) {
       throw e;
     });
     if (!acc) return;
-    toast(N.googleRefreshes ? `${acc.email} IS IN · KEEPS SYNCING IN THE BACKGROUND` : `${acc.email} IS IN · KEEPS SYNCING WHILE BITCALENDAR IS OPEN`);
+    toast(N.googleRefreshes ? `${acc.email} IS IN · KEEPS SYNCING IN THE BACKGROUND` : `${acc.email} IS IN · KEEPS SYNCING WHILE CALENDERPIX IS OPEN`);
   });
 }
 
@@ -343,7 +360,7 @@ export function openAccounts(openSettingsFn) {
   const gs = store.googleAccounts();
   const m = openModal(`<h2>ACCOUNTS</h2>
     <div class="accts">
-      <div class="acct"><span class="ph local">&#9635;</span><div>
+      <div class="acct"><span class="ph local">${icon('user')}</span><div>
         <b>${u ? esc(u.email) : 'NOT SIGNED IN'}</b>
         <small class="${u ? 'ok' : 'warn'}">${u ? '128BIT ACCOUNT · SYNCS EVERYWHERE' : 'EVERYTHING IS ONLY ON THIS DEVICE'}</small></div>
         <div class="aact">${u ? `${store.usesClerk ? '<button class="btn" data-act="profile">MANAGE ACCOUNT</button>' : ''}<button class="btn" data-act="out">SIGN OUT</button>` : '<button class="btn primary" data-act="in">SIGN IN</button>'}</div>
@@ -355,7 +372,7 @@ export function openAccounts(openSettingsFn) {
         <div class="aact">${a.expired || a.tasksOk === false ? `<button class="btn primary" data-re="${esc(a.email)}">RECONNECT</button>` : `<button class="btn" data-sync="${esc(a.email)}"${a.syncing ? ' disabled' : ''}>SYNC NOW</button>`}<button class="btn" data-out="${esc(a.email)}">REMOVE</button></div>
       </div>`).join('') || `<p class="none">${u ? 'connect google to copy in your calendars + tasks. it keeps feeding in new invites until you remove it.' : 'sign in first, then connect google to bring everything over.'}</p>`}
     </div>
-    <div class="mbtns"><button class="btn" data-act="settings">SETTINGS</button><button class="btn primary" data-act="add">+ CONNECT GOOGLE</button><button class="btn" data-act="close">CLOSE</button></div>`);
+    <div class="mbtns"><button class="btn" data-act="settings">SETTINGS</button><button class="btn primary" data-act="add">CONNECT GOOGLE</button><button class="btn" data-act="close">CLOSE</button></div>`);
   const reopen = () => { closeModal(m); openAccounts(openSettingsFn); };
   m.addEventListener('click', async e => {
     const t = e.target.closest('button');
@@ -434,19 +451,22 @@ export function openSettings() {
     </div>
     <label class="field"><span>NEW EVENT LENGTH</span><select name="duration">${[15, 30, 45, 60, 90, 120].map(n => `<option value="${n}">${n} MIN</option>`).join('')}</select></label>
     <label class="check"><input type="checkbox" name="showTasks"${s.showTasks ? ' checked' : ''}><span></span>SHOW TASKS ON THE CALENDAR</label>
+    <label class="check"><input type="checkbox" name="scanlines"${s.scanlines !== false ? ' checked' : ''}><span></span>SCANLINES (OLD TV LOOK)</label>
     ${N.isNative ? `<label class="check"><input type="checkbox" name="deviceReminders"${s.deviceReminders !== false ? ' checked' : ''}><span></span>REMINDERS ON THIS ${N.platform === 'android' ? 'PHONE' : 'COMPUTER'}</label>
     ${N.platform === 'desktop' ? `<label class="check"><input type="checkbox" name="autoStart"><span></span>START WITH WINDOWS (IN THE TRAY)</label>
     ${store.usesClerk ? '' : `<label class="field"><span>GOOGLE DESKTOP CLIENT ID</span><input name="desktopClientId" placeholder="xxxx.apps.googleusercontent.com" value="${esc(s.desktopClientId || '')}"></label>
     <label class="field"><span>GOOGLE DESKTOP CLIENT SECRET</span><input name="desktopClientSecret" placeholder="GOCSPX-…" value="${esc(s.desktopClientSecret || '')}"></label>`}` : ''}` : `
     <label class="check"><input type="checkbox" name="push"${s.push ? ' checked' : ''}${pushOk && store.cloud ? '' : ' disabled'}><span></span>PUSH REMINDERS ON THIS DEVICE (EVEN WHEN CLOSED)</label>
-    ${!store.cloud ? '<p class="mtext">Sign in to get push reminders.</p>' : !pushOk ? '<p class="mtext">This browser can\'t do push. On iPhone: Share → Add to Home Screen, then open Bitcalendar from there.</p>' : ''}
+    ${!store.cloud ? '<p class="mtext">Sign in to get push reminders.</p>' : !pushOk ? '<p class="mtext">This browser can\'t do push. On iPhone: Share → Add to Home Screen, then open CalenderPix from there.</p>' : ''}
     <label class="check"><input type="checkbox" name="notify"${s.notify ? ' checked' : ''}><span></span>POP-UP REMINDERS WHILE THE APP IS OPEN</label>
     ${store.usesClerk ? '' : `<label class="field"><span>GOOGLE CLIENT ID (FOR IMPORT)</span><input name="clientId" placeholder="${esc(window.BITCAL_CONFIG?.googleClientId || 'xxxx.apps.googleusercontent.com')}" value="${esc(s.clientId)}"></label>`}`}
     <div class="mbtns">
       ${store.cloud ? '' : '<button type="button" class="btn danger" data-act="wipe">CLEAR DEVICE CALENDAR</button>'}
+      <button type="button" class="btn" data-act="cancel">CANCEL</button>
       <button type="submit" class="btn primary">SAVE</button>
-    </div></form>`);
+    </div><p class="ver"></p></form>`);
   const f = $('form', m);
+  N.appVersion().then(v => { if (v) $('.ver', f).textContent = `CALENDERPIX ${v}`; }).catch(() => {});
   f.elements.weekStart.value = s.weekStart;
   f.elements.h24.value = s.h24 ? 1 : 0;
   f.elements.duration.value = s.duration;
@@ -465,6 +485,7 @@ export function openSettings() {
     box.disabled = false;
   });
   m.addEventListener('click', async e => {
+    if (e.target.closest('[data-act=cancel]')) closeModal(m);
     if (e.target.closest('[data-act=wipe]') && await choose('CLEAR DEVICE CALENDAR?', 'Deletes every event and quest saved in this browser.', [{ label: 'CLEAR', value: 1, danger: true }])) {
       store.wipeLocal(); toast('DEVICE CALENDAR CLEARED');
     }
@@ -473,7 +494,7 @@ export function openSettings() {
     e.preventDefault();
     store.setSettings({
       weekStart: +f.elements.weekStart.value, h24: f.elements.h24.value === '1', duration: +f.elements.duration.value,
-      showTasks: f.elements.showTasks.checked,
+      showTasks: f.elements.showTasks.checked, scanlines: f.elements.scanlines.checked,
       ...(N.isNative
         ? { deviceReminders: f.elements.deviceReminders.checked, ...(f.elements.desktopClientId ? { desktopClientId: f.elements.desktopClientId.value.trim(), desktopClientSecret: f.elements.desktopClientSecret.value.trim() } : {}) }
         : { notify: f.elements.notify.checked, ...(f.elements.clientId ? { clientId: f.elements.clientId.value.trim() } : {}) }),
@@ -483,12 +504,12 @@ export function openSettings() {
   });
 }
 
-// Bitcalendar's tables (on their own: the shared 128bit block, family-feed.sql, isn't needed first).
+// CalenderPix's tables (on their own: the shared 128bit block, family-feed.sql, isn't needed first).
 const SQL_BASE = 'https://raw.githubusercontent.com/Hootywhooo86/bitcalendar/ccr-0aaf725e-pi88ux/supabase/';
 const SQL_FILES = ['bitcalendar.sql'];
 const SQL_EDITOR = 'https://supabase.com/dashboard/project/wvflpwtaszpstmjpkrhu/sql/new';
 
-// The 128bit account works, but Bitcalendar's tables were never made (supabase/bitcalendar.sql).
+// The 128bit account works, but CalenderPix's tables were never made (supabase/bitcalendar.sql).
 export function openDbHelp() {
   const m = openModal(`<h2>SET UP THE DATABASE</h2>
     <div class="mtext steps">
@@ -532,9 +553,9 @@ export function openDesktopGoogle() {
   const m = openModal(`<form class="editor">
     <h2>GOOGLE FOR THIS COMPUTER</h2>
     <div class="mtext steps">
-      <p>Google only lets apps it knows sign in. Register Bitcalendar once (free):</p>
+      <p>Google only lets apps it knows sign in. Register CalenderPix once (free):</p>
       <ol>
-        <li><a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Google Cloud → Credentials</a> (same project as the other Bitcalendar clients).</li>
+        <li><a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Google Cloud → Credentials</a> (same project as the other CalenderPix clients).</li>
         <li><b>Create credentials → OAuth client ID</b>, type <b>Desktop app</b>.</li>
         <li>Paste its client ID and secret here.</li>
       </ol>
@@ -558,7 +579,7 @@ export function openDesktopGoogle() {
 export function openSetup() {
   const m = openModal(`<h2>CONNECT GOOGLE</h2>
     <div class="mtext steps">
-      <p>To copy your Google calendars + tasks in, Bitcalendar needs a Google OAuth client ID once:</p>
+      <p>To copy your Google calendars + tasks in, CalenderPix needs a Google OAuth client ID once:</p>
       <ol>
         <li>Open <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Google Cloud → Credentials</a> and make a project.</li>
         <li>Turn on the <b>Google Calendar API</b> and <b>Google Tasks API</b>.</li>

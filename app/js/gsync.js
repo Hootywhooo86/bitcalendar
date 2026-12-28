@@ -1,6 +1,6 @@
-// Google → Bitcalendar. Each Google calendar and task list gets a Bitcalendar twin; events and
+// Google → CalenderPix. Each Google calendar and task list gets a CalenderPix twin; events and
 // tasks are copied over, then only changes (syncToken / updatedMin) on every later sync.
-// Anything changed or deleted in Bitcalendar stays as it is (bitcal_mirror checks `edited`).
+// Anything changed or deleted in CalenderPix stays as it is (bitcal_mirror checks `edited`).
 // Runs in the app (db = cloud.js) and on the server (supabase/functions/bitcal-google, which has a copy
 // of this file with google.js and recur.js; keep them in step). db: {listCalendars, insertCalendar,
 // updateCalendar, mirror, mirrorTasks}.
@@ -51,7 +51,7 @@ export const taskRow = t => t.deleted
   ? { ext_id: t.id, cancelled: true }
   : { ext_id: t.id, title: t.title || '(no title)', notes: t.notes || '', due: t.due ? t.due.slice(0, 10) : null, done: t.status === 'completed', done_at: t.completed || null };
 
-// Finds (or makes) the Bitcalendar twin of a Google calendar / task list.
+// Finds (or makes) the CalenderPix twin of a Google calendar / task list.
 async function twin(db, cals, kind, email, id, fields) {
   const found = cals.find(c => c.kind === kind && c.ext?.provider === 'google' && c.ext.email === email && c.ext.id === id);
   if (found) return found;

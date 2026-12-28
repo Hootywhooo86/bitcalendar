@@ -36,7 +36,7 @@ export function message(ev, at, now, tz, h24) {
   const w = wall(at, tz);
   const time = ev.all_day ? 'ALL DAY' : h24 ? `${pad(w.h)}:${pad(w.mi)}` : `${w.h % 12 || 12}:${pad(w.mi)}${w.h < 12 ? 'AM' : 'PM'}`;
   return {
-    title: ev.title || 'Bitcalendar',
+    title: ev.title || 'CalenderPix',
     body: [when, time, ev.location].filter(Boolean).join(' · '),
     tag: `${ev.id}@${+at}`,
     day: `${w.y}-${pad(w.m)}-${pad(w.d)}`,

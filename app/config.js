@@ -1,4 +1,4 @@
-// Bitcalendar config. None of these are secrets: Supabase row-level security and Google's
+// CalenderPix config. None of these are secrets: Supabase row-level security and Google's
 // authorized origins do the protecting.
 window.BITCAL_CONFIG = {
   // The 128bit account (shared Supabase project "128bit play"). Tables: supabase/bitcalendar.sql.

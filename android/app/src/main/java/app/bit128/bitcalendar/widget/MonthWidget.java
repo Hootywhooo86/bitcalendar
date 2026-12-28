@@ -178,11 +178,11 @@ public class MonthWidget extends AppWidgetProvider {
             String key = Snapshot.ymd(d);
             boolean isToday = key.equals(today), other = d.get(Calendar.MONTH) != month.get(Calendar.MONTH);
             if (isToday) {
-                cv.drawRoundRect(new RectF(r.left - gap * 0.7f, r.top - gap * 0.7f, r.right + gap * 0.7f, r.bottom + gap * 0.7f), rad * 1.3f, rad * 1.3f, glow);
-                cv.drawRoundRect(r, rad, rad, lit);
+                Pixel.notch(cv, new RectF(r.left - gap * 0.7f, r.top - gap * 0.7f, r.right + gap * 0.7f, r.bottom + gap * 0.7f), rad * 1.3f, rad * 1.3f, glow);
+                Pixel.notch(cv, r, rad, rad, lit);
             } else {
                 cell.setAlpha(other ? 64 : 255);
-                cv.drawRoundRect(r, rad, rad, cell);
+                Pixel.notch(cv, r, rad, rad, cell);
             }
             if (key.equals(sel) && !isToday) {
                 // A picked day: orange outline (today is already lit up, as on the landing page).
@@ -190,7 +190,7 @@ public class MonthWidget extends AppWidgetProvider {
                 ring.setStyle(Paint.Style.STROKE);
                 ring.setStrokeWidth(Math.max(2f, side * 0.07f));
                 float in = ring.getStrokeWidth() / 2f;
-                cv.drawRoundRect(new RectF(r.left + in, r.top + in, r.right - in, r.bottom - in), rad, rad, ring);
+                Pixel.notch(cv, new RectF(r.left + in, r.top + in, r.right - in, r.bottom - in), rad, rad, ring);
             }
             boolean dot = busy.contains(key);
             np.setColor(isToday ? Pixel.BG : Pixel.SOFT);
@@ -199,7 +199,8 @@ public class MonthWidget extends AppWidgetProvider {
             if (dot) {
                 Paint dp2 = Pixel.fill(isToday ? Pixel.BG : Pixel.ORANGE);
                 dp2.setAlpha(other && !isToday ? 64 : 255);
-                cv.drawCircle(r.centerX(), r.bottom - r.height() * 0.27f, side * 0.065f, dp2);
+                float q = side * 0.06f, cy = r.bottom - r.height() * 0.27f;
+                cv.drawRect(r.centerX() - q, cy - q, r.centerX() + q, cy + q, dp2);
             }
             d.add(Calendar.DAY_OF_MONTH, 1);
         }
@@ -210,8 +211,8 @@ public class MonthWidget extends AppWidgetProvider {
     /** The day box: dark inset panel, orange "TODAY" / "OCTOBER 21", then "+ 9A Thing" lines with a dim line of details. */
     private static void dayBox(Context c, Canvas cv, Snapshot s, String day, float x, float y, float w, float h, float u, float col) {
         float bw = Math.max(2f, col * 0.06f), rad = col * 0.12f;
-        cv.drawRoundRect(new RectF(x, y, x + w, y + h), rad, rad, Pixel.fill(Pixel.LINE));
-        cv.drawRoundRect(new RectF(x + bw, y + bw, x + w - bw, y + h - bw), rad * 0.7f, rad * 0.7f, Pixel.fill(Pixel.DEEP));
+        Pixel.notch(cv, new RectF(x, y, x + w, y + h), rad, rad, Pixel.fill(Pixel.LINE));
+        Pixel.notch(cv, new RectF(x + bw, y + bw, x + w - bw, y + h - bw), rad * 0.7f, rad * 0.7f, Pixel.fill(Pixel.DEEP));
         float pad = col * 0.32f, size = Math.min(u * 0.52f, col * 0.27f);
         TextPaint title = Pixel.text(c, size, Pixel.ORANGE);
         String[] p = day.split("-");
@@ -250,8 +251,8 @@ public class MonthWidget extends AppWidgetProvider {
     /** A ◀ / ▶ button like the landing mock's: dark square, darker lip underneath. */
     private static void button(Canvas cv, float x, float y, float w, float h, boolean left) {
         float s = Math.min(w, h) * 0.7f, bx = x + (w - s) / 2f, by = y + (h - s) / 2f, rad = s * 0.18f;
-        cv.drawRoundRect(new RectF(bx, by + s * 0.1f, bx + s, by + s + s * 0.1f), rad, rad, Pixel.fill(0xFF17172A));
-        cv.drawRoundRect(new RectF(bx, by, bx + s, by + s), rad, rad, Pixel.fill(Pixel.BTN));
+        Pixel.notch(cv, new RectF(bx, by + s * 0.1f, bx + s, by + s + s * 0.1f), rad, rad, Pixel.fill(0xFF17172A));
+        Pixel.notch(cv, new RectF(bx, by, bx + s, by + s), rad, rad, Pixel.fill(Pixel.BTN));
         Path t = new Path();
         float cx = bx + s / 2f, cy = by + s / 2f, a = s * 0.18f;
         if (left) { t.moveTo(cx + a * 0.7f, cy - a); t.lineTo(cx + a * 0.7f, cy + a); t.lineTo(cx - a * 0.9f, cy); }

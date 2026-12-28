@@ -1,6 +1,6 @@
 {
-  "name": "Bitcalendar",
-  "short_name": "Bitcalendar",
+  "name": "CalenderPix",
+  "short_name": "CalenderPix",
   "description": "Your schedule, but chunkier. A 128bit app.",
   "start_url": "./",
   "scope": "./",
